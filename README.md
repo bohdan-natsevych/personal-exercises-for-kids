@@ -58,33 +58,3 @@ npm test
 | `src/logic.js`, `src/store.js`, `src/online.js` | the rules for amounts and stars, and saving |
 | `src/app.js`, `src/parent.js`, `src/template.html` | the page and the parent area |
 | `cloud/` | the save rules, the setup and the publishing |
-
-## How a change goes live
-
-1. A pull request is built and tested, and gets a preview page for 7 days. The link is on the pull request, under "View deployment".
-2. A change that reaches `main` is built and tested again, then published.
-3. After publishing, the address is opened once to check that it shows the new version.
-
-A preview uses the real database. Opened with the private link, it shows and changes the real stars.
-
-No password or key is stored on GitHub. For each publish, GitHub hands Google Cloud a short-lived pass, and Google Cloud accepts it only from this repository. Pull requests from copies of the repository are tested, but never published.
-
-New or renamed exercises need nothing extra. If a change does need new save rules, publishing stops and says so, because taps could otherwise be refused. The owner then runs the setup line below again.
-
-## Put it in your own Firebase project
-
-It is built for Firebase's free Spark plan.
-
-1. Create a project at [console.firebase.google.com](https://console.firebase.google.com).
-2. Copy this repository to your own GitHub account and turn on Actions there.
-3. In `cloud/settings.json`, put your own values. The project and its number are in the Firebase project settings, and `site` is the same as the project. The two GitHub numbers are `id` and `owner.id` at `https://api.github.com/repos/YOUR-NAME/YOUR-REPOSITORY`. Put the same `site` in `firebase.json`.
-4. Send that change to `main`. The first run stops at "Not published", because Google Cloud does not know the repository yet.
-5. Open [Google Cloud Shell](https://shell.cloud.google.com), signed in as the owner of the project, and run the setup line with your own name and repository in it:
-
-   ```
-   cd ~ && { [ -d personal-exercises-for-kids ] || git clone -q https://github.com/bohdan-natsevych/personal-exercises-for-kids; } && git -C personal-exercises-for-kids pull -q && node personal-exercises-for-kids/cloud/connect.mjs
-   ```
-
-6. It ends with your private link. Then re-run the stopped job on GitHub.
-
-The setup line can be run again at any time. The private link and the stars stay the same.

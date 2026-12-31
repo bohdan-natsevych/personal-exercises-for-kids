@@ -3,7 +3,7 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { mark, pageSettings, rulesInUse, settings } from './rules.mjs';
 
 const preview = !!process.env.PULL_REQUEST, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const HOW = 'The owner runs the setup line from the readme in Google Cloud Shell, then re-runs this job.';
+const HOW = 'The owner runs node cloud/connect.mjs in Google Cloud Shell, from a fresh copy of this repository, then re-runs this job.';
 let page; try { page = await pageSettings(); } catch (e) { console.log('::error title=Not published::' + e.message + '. ' + HOW); process.exit(1); }
 writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + JSON.stringify(page) + ';\n');
 
