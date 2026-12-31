@@ -245,13 +245,13 @@ M.stand = Object.assign({}, M.eyes, { eyesShut: false });
 
 /* ---------- the steps under each drawing ---------- */
 // say: 2 to 4 short steps that all stay on the page. lit: the step that lights up, for every key of the drawing: while she stays, then while she moves.
-// A step that lights up for less than a second only flashes. So lit is left out for moves that are quick or that hold one position. tips: the steps have no order, so they get no numbers.
+// A step that lights up for less than a second only flashes, so quick parts share one step. tips: she holds one position or keeps walking, so the lines have no order: no numbers and no light.
 const STEPS = {
   hollow: { lit: [0, 0, 1, 2], say: ['Knees up, then curl up', 'Hold, low back on the mat', 'Roll down slowly'] },
   hollowlong: { lit: [0, 0, 1, 2], say: ['Curl up, then make your legs long', 'Hold, low back on the mat', 'Bend the knees, roll down'] },
-  vups: { say: ['Lie long, arms behind the head', 'Fold up, hands to the feet', 'Go down slowly'] },
+  vups: { lit: [1, 0, 0, 1], say: ['Fold up, hands to the feet', 'Go down slowly, lie long'] },
   arch: { lit: [0, 0, 1, 2], say: ['Lie face down, then lift a little', 'Hold and look at the mat', 'Lower slowly'] },
-  pushups: { say: ['Hands under shoulders, one long line', 'Go down slowly, elbows back', 'Nose close to the mat, then back up'] },
+  pushups: { lit: [1, 0, 0, 1], say: ['Go down slowly, nose close to the mat', 'Push up, one long line'] },
   sideplank: { lit: [0, 0, 1, 2], say: ['Elbow under shoulder, lift the hips', 'Hold, straight from knees to head', 'Lower slowly'] },
   sideplankfeet: { lit: [0, 0, 1, 2], say: ['Feet stacked, lift the hips', 'Hold, straight from feet to head', 'Lower slowly'] },
   sideplankleg: { lit: [0, 0, 1, 1, 2, 3, 3, 3], say: ['Feet stacked, lift the hips', 'Lift the top leg', 'Hold, top leg up', 'Leg down, then lower slowly'] },
@@ -263,12 +263,12 @@ const STEPS = {
   lunge: { lit: [0, 0, 1, 1], say: ['Stand tall, step back and lower', 'Front heel down, then push back up'] },
   lean: { lit: [0, 0, 1, 2], say: ['Knee soft, tip over as one piece', 'Flat back, hips square', 'Stand up tall'] },
   leglifts: { lit: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2], say: ['To the front, lower slowly', 'To the side, seen from the front', 'To the back, seen from the side'] },
-  squatjump: { say: ['Bend the knees, heels down', 'Jump up with a long body', 'Land with quiet feet', 'Hold, knees over toes'] },
-  hopfreeze: { say: ['Bend a little', 'Hop to the next dot', 'Land on the same foot, knee soft', 'Freeze'] },
+  squatjump: { lit: [2, 0, 0, 0, 0, 1, 1, 2], say: ['Bend the knees, jump up long', 'Land quietly, knees over toes', 'Stand up tall'] },
+  hopfreeze: { lit: [0, 0, 0, 0, 1, 1, 1, 1, 2, 2], say: ['Bend a little, hop to the next dot', 'Land on the same foot, knee soft', 'Freeze'] },
   wallsit: { lit: [0, 1, 2, 3], say: ['Back flat on the wall, feet forward', 'Slide down, thighs level', 'Hold, knees over the heels', 'Push through the heels, slide up'] },
   arabesque: { lit: [0, 0, 1, 2], say: ['Stand tall, then lift the leg back', 'Hold, chest up, both knees straight', 'Lower slowly'] },
   halfturn: { lit: [0, 0, 1, 1, 2, 2, 0, 0, 1, 1, 2, 2], say: ['Standing foot flat, then rise', 'Stay high and turn half way round', 'Freeze, then lower the heel'] },
-  throwcatch: { say: ['Stand still on one leg', 'Push the ball up softly, watch it', 'Catch it quietly'] },
+  throwcatch: { lit: [1, 0, 0, 0, 1, 1], say: ['Push the ball up softly, watch it', 'Catch it quietly, stand still'] },
   eyes: { tips: true, say: ['Hands on hips, stand tall', 'Hold still, small wobbles are fine'] },
   tiptoe: { tips: true, say: ['Small quiet steps', 'Heels stay high', 'The ball rests on the open palm'] },
   vsit: { lit: [0, 0, 1, 2], say: ['Sit tall, lean back, feet up', 'Hold, long back', 'Feet down'] },

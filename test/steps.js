@@ -7,7 +7,7 @@ for (const key of shown) {
   const [mv, name] = key.split('|'), s = P.STEPS[mv], m = P.M[mv]; check(mv + ' has steps', !!s); if (!s) continue;
   check(mv + ': 2 to 4 steps', s.say.length >= 2 && s.say.length <= 4); check(mv + ': no step twice', new Set(s.say).size === s.say.length);
   for (const t of s.say) { check(mv + ', too long: ' + t, t.length <= 40); check(mv + ', holds the name of the exercise: ' + t, !t.toLowerCase().includes(name.toLowerCase()) && !/pass[eé]/i.test(t)); }
-  if (!s.lit) continue;
+  check(mv + ': lights up its steps, or has tips without an order', !!s.lit !== !!s.tips); if (!s.lit) continue;
   const parts = m.keys.flatMap((k) => [k.hold, k.move]), runs = []; check(mv + ': a light for every part of the drawing', s.lit.length === parts.length && s.lit.every((i) => i in s.say) && new Set(s.lit).size === s.say.length);
   s.lit.forEach((i, k) => { if (runs.length && runs.at(-1).i === i) runs.at(-1).t += parts[k]; else runs.push({ i, t: parts[k] }); });
   if (runs.length > 1 && runs[0].i === runs.at(-1).i) runs[0].t += runs.pop().t;

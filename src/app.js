@@ -3,6 +3,7 @@ const onMarks = (fn) => { live.push(fn); fn(); };
 const mark = (k) => store.marks[k];
 const more = (title, make) => { const d = el('details'); d.append(el('summary', '', title)); let done = false; d.addEventListener('toggle', () => { if (d.open && !done) { done = true; d.append(...make()); } }); return d; };
 const STAR = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5l-5.9 3.3 1.3-6.7L2.5 9.5l6.6-.8z" fill="var(--ball)" stroke="var(--ball)" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /* the picker and the balance */
 const weekButtons = Array.from({ length: WEEKS }, (_, i) => {
@@ -39,29 +40,28 @@ function testBox(id, w, d, one) {
   return box;
 }
 
-/* the checkmarks of an exercise, one for every round, and the Done button that fills the next one. With all of them the whole card looks done.
-   In a test week the first one is the answer to the test. A tap on a checkmark takes it off again. */
-const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const PAUSE = 800; // ms: a quick double tap on Done is one round
+/* the Done button of an exercise. It holds a checkmark for every round, and each tap colours the next one. With all of them the whole card looks done.
+   In a test week the first one is the answer to the test. Undo takes the last one off again. */
+const TICK = '<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M3.5 10.5l6 6L20.5 4" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PAUSE = 800; // ms: a quick double tap is one tap
 function roundsRow(id, w, d, li) {
-  const box = el('div', 'rounds'), checks = el('div', 'checks'), say = el('p', 'big', 'All done!'), all = tickKey(w, d, id), old = oldKey(w, d, id), test = isTest(w), list = Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1), is = (r) => roundDone(w, d, id, r, store.marks);
-  let last = 0;
+  const box = el('div', 'rounds'), all = tickKey(w, d, id), old = oldKey(w, d, id), test = isTest(w), list = Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1), is = (r) => roundDone(w, d, id, r, store.marks);
+  let last = 0; const early = () => { const now = Date.now(), soon = now - last < PAUSE; if (!soon) last = now; return soon; };
   const takeOff = (r) => {
-    if (locked(w, d) || !is(r)) return;
     const answer = test && r === 1; if (answer && mark(testKey(w, id))) setMark(testKey(w, id));
     for (const k of [answer ? '' : all, old]) if (k) {
       if (mark(k)) { for (const x of list) if (x !== r && !(k === all && test && x === 1)) setMark(k + x, 'yes'); setMark(k); } // one mark for all rounds: keep the other ones
       if (mark(k + r)) setMark(k + r);
     }
   };
-  const spots = list.map((r) => { const b = push('check', undefined, () => takeOff(r)); b.innerHTML = CHECK; checks.append(b); return b; });
-  const done = push('tick', 'Done', () => { const r = list.find((x) => !is(x)); if (locked(w, d) || !r || (test && r === 1) || Date.now() - last < PAUSE) return; last = Date.now(); setMark(all + r, 'yes'); });
-  checks.setAttribute('role', 'group'); say.setAttribute('role', 'status'); box.append(checks, done, say);
+  const checks = () => { const s = el('span', 'checks'); s.innerHTML = TICK.repeat(list.length); return s; }, text = el('span'), marks = checks();
+  const done = push('tick', undefined, () => { const r = list.find((x) => !is(x)); if (locked(w, d) || !r || (test && r === 1) || early()) return; setMark(all + r, 'yes'); });
+  const undo = push('undo', 'Undo', () => { const r = list.filter(is).pop(); if (locked(w, d) || !r || early()) return; takeOff(r); }), full = el('p', 'big', 'All done!'), say = el('p', 'sr');
+  undo.setAttribute('aria-label', 'Undo the last round'); say.setAttribute('role', 'status'); done.append(text, marks); full.append(checks()); box.append(done, full, undo, say);
   onMarks(() => {
-    const n = list.filter(is).length, full = n === list.length, first = test && !is(1), off = locked(w, d);
-    spots.forEach((b, i) => { const on = is(i + 1); b.classList.toggle('on', on); b.disabled = off || !on; b.setAttribute('aria-label', 'Round ' + (i + 1) + (on ? ', done. Tap to take it off' : ', not done yet')); });
-    checks.setAttribute('aria-label', n + ' of ' + list.length + (list.length === 1 ? ' round done' : ' rounds done'));
-    li.classList.toggle('done', full); say.hidden = !full; done.hidden = full; done.textContent = first ? 'First tap Passed or Not yet' : 'Done'; done.classList.toggle('first', first); done.disabled = off || first;
+    const n = list.filter(is).length, ready = n === list.length, first = test && !is(1), off = locked(w, d);
+    [...marks.children].forEach((s, i) => s.classList.toggle('on', i < n)); say.textContent = n + ' of ' + list.length + (list.length === 1 ? ' round done' : ' rounds done');
+    li.classList.toggle('done', ready); full.hidden = !ready; done.hidden = ready; text.textContent = first ? 'First tap Passed or Not yet' : 'Done'; done.classList.toggle('first', first); done.disabled = off || first; undo.hidden = off || !n;
   });
   return box;
 }
@@ -83,7 +83,7 @@ function card(id, i, w, d) {
   body.append(tip('Do it right:', e.cue), tip('Watch out:', e.miss));
   if (e.db && d.db && !(test && one)) body.append(more('With a dumbbell (optional)', () => [el('p', '', e.db[1] + ' Start after 15 clean ones on each leg without it.'), player(e.db[0], e.name + ' with a dumbbell', true)].map((x) => { if (x.classList.contains('stage')) x.classList.add('small'); return x; })));
   body.append(more('More', () => [el('p', '', 'Trains: ' + e.why)].concat(e.note ? [el('p', 'tip', e.note)] : [], test ? [el('p', 'tip', e.src ? 'The goal: ' + e.src : 'The goal is an estimate. Your coach may change it.')] : [])), rounds);
-  const badge = el('span', 'badge'); badge.innerHTML = CHECK; li.append(top, body, badge); return li;
+  li.append(top, body); return li;
 }
 
 /* the end of a session: count, I'm done, waiting, confirmed */

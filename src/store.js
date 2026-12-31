@@ -46,6 +46,6 @@ async function save(k, v) { // v is the whole document, or nothing to remove it.
 }
 const setMark = (k, v) => save(k, v ? { value: v } : undefined);
 async function pinHash(pin, salt) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
-const SAVE_NOTE = { wait: 'Loading your stars', slow: 'Your stars are still loading. Check the internet.', saved: 'Saved online. Any device that opens this link shows the same.',
+const SAVE_NOTE = { wait: 'Loading your stars', slow: 'Your stars are still loading. Check the internet.', saved: '', // all is well: nothing to say
   offline: 'No internet right now. Your stars are shown as they were last time.', nolink: 'Open your private link to see your stars. On this page nothing is saved.', badlink: 'This link does not open any stars. Check that you have all of it.', lost: 'Nothing can be saved right now. Check the internet, then open the page again.' };
 const noteText = () => store.failed ? 'That tap was not saved. Tap it again.' : store.waiting ? 'Your last taps are not saved online yet. Keep this page open until the internet is back.' : SAVE_NOTE[store.mode];
