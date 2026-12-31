@@ -22,16 +22,16 @@ const allTests = () => DAYS.flatMap(testsOf);
 
 /* Stars. Nothing is counted up and saved: what she earned comes from the confirmed sessions, what is paid from the payments. */
 const HOME = DAYS.filter((d) => d.kind === 'home'), sid = (w, d) => w + '-' + d.tab.toLowerCase();
-/* Rounds. Each one has its own mark: the name of the exercise with the number of the round behind it. In a test week round 1 is the test, so its mark is the answer to the test.
-   A mark without a number means all rounds. The page saved only that one before every round had its own button, so it always counts. */
+/* What makes an exercise done: its rounds, and in a test week the test and then one round. The test is marked by its answer. A round has its own mark, the name of the exercise with the number of the round behind it.
+   The round of a test week has number 2, because the test was counted as round 1 before: what is saved from then still counts.
+   A mark without a number means all rounds. The page saved only that one before every round had its own mark, so it always counts. */
 const tickKey = (w, d, id) => 'tick-' + sid(w, d) + '-' + id;
-const roundsIn = (w, d) => (d.single || []).includes(w) ? 1 : isTest(w) ? 2 : d.rounds;
+const roundsOf = (w, d) => isTest(w) ? [2] : Array.from({ length: d.rounds }, (_, i) => i + 1); // their numbers
 const oldKey = (w, d, id) => d.was && d.was[id] ? tickKey(w, d, d.was[id]) : ''; // the marks of the exercise that stood here before
-const roundDone = (w, d, id, r, marks) => {
-  const has = (k) => k && (marks[k] || marks[k + r]);
-  return !!(has(oldKey(w, d, id)) || (r === 1 && isTest(w) ? marks[testKey(w, id)] : has(tickKey(w, d, id))));
-};
-const moveDone = (w, d, id, marks) => Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1).every((r) => roundDone(w, d, id, r, marks));
+const ticked = (k, r, marks) => !!(k && (marks[k] || marks[k + r]));
+const roundDone = (w, d, id, r, marks) => ticked(tickKey(w, d, id), r, marks) || ticked(oldKey(w, d, id), r, marks);
+const testDone = (w, d, id, marks) => !!marks[testKey(w, id)] || ticked(oldKey(w, d, id), 1, marks); // the exercise before a swap had no test, so its round 1 stands for it
+const moveDone = (w, d, id, marks) => (!isTest(w) || testDone(w, d, id, marks)) && roundsOf(w, d).every((r) => roundDone(w, d, id, r, marks));
 
 function sessionState(w, d, marks) { // open, back (sent back), wait (for a parent), ok (confirmed), rest (excused)
   const ok = marks['ok-' + sid(w, d)], done = marks['done-' + sid(w, d)];

@@ -74,16 +74,16 @@ const EX = {
 };
 const WARM = { jog: 'Easy jog on the spot', armcircles: 'Arm circles', swings: 'Leg swings', catcow: 'Cat and cow', easysquat: 'Easy squats', smalljumps: 'Small jumps', hipopen: 'Hip openers', rocks: 'Rocking over the hands', rises: 'Slow rises' };
 const REST = [30, 25, 20]; // seconds between exercises, by block of weeks
-// kind: club, home or off. mins: weeks that differ from 30 minutes. single: test weeks with the test round only.
+// kind: club, home or off. rounds: in a normal week, a test week has the test and 1 round. mins: weeks that differ from 30 minutes.
 // was: an exercise that took the place of an older one, after children had begun. What they marked for the old one counts for the new one.
 const DAYS = [
   { tab: 'Mon', name: 'Monday', kind: 'club' },
-  { tab: 'Tue', name: 'Tuesday', kind: 'home', title: 'strong core', need: 'the mat', rounds: 3, mins: { 1: 25 },
+  { tab: 'Tue', name: 'Tuesday', kind: 'home', title: 'strong core', need: 'the mat', rounds: 3, mins: { 1: 25, 12: 35 },
     warm: [['jog', '1 minute'], ['armcircles', '10 each way'], ['catcow', '8 slow'], ['rocks', '10 slow']],
     list: ['hollow', 'vups', 'arch', 'pushups', 'sideplank', 'taps', 'bridge', 'plank'] },
   { tab: 'Wed', name: 'Wednesday', kind: 'club' },
   { tab: 'Thu', name: 'Thursday', kind: 'club' },
-  { tab: 'Fri', name: 'Friday', kind: 'home', title: 'strong legs and feet', need: 'the gym mat and a wall', rounds: 2, mins: { 8: 25 }, single: [8, 12], db: true, was: { wallsit: 'passetoe' },
+  { tab: 'Fri', name: 'Friday', kind: 'home', title: 'strong legs and feet', need: 'the gym mat and a wall', rounds: 2, mins: { 4: 35, 8: 35, 12: 40 }, db: true, was: { wallsit: 'passetoe' },
     warm: [['jog', '1 minute'], ['swings', '10 each leg'], ['easysquat', '8'], ['smalljumps', '10']],
     list: ['onerise', 'lunge', 'lean', 'leglifts', 'squatjump', 'hopfreeze', 'wallsit'] },
   { tab: 'Sat', name: 'Saturday', kind: 'off' },

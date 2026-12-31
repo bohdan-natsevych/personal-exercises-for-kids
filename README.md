@@ -6,7 +6,7 @@ A 12-week home exercise app for kids who do gymnastics. It shows each day's exer
 
 ## Features
 
-- **12-week plan:** three home sessions a week, about 25 to 30 minutes each, warm-up included
+- **12-week plan:** three home sessions a week, about 25 to 40 minutes each, warm-up included
 - **Moving drawings:** every exercise is animated and comes with short tips
 - **Growing goals:** the numbers go up through the weeks and follow the test results
 - **Tests:** weeks 1, 4, 8 and 12 show the progress

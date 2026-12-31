@@ -28,10 +28,10 @@ function paintTop() {
 
 /* one test: goal, how, passed or not yet */
 const locked = (w, d) => !canMark() || !['open', 'back'].includes(sessionState(w, d, store.marks)); // a session that was sent or confirmed stays as it is
-function testBox(id, w, d, one) {
+function testBox(id, w, d) {
   const e = EX[id], k = testKey(w, id), box = el('div', 'test'), goal = el('p', 'dose'), two = el('div', 'two'), say = el('p', 'quiet');
   const tap = (v) => () => { if (!locked(w, d)) setMark(k, mark(k) === v ? undefined : v); }, yes = push('yes', 'Passed', tap('yes')), no = push('no', 'Not yet', tap('no'));
-  say.setAttribute('role', 'status'); two.append(yes, no); box.append(el('p', 'label', one ? 'Test' : 'Round 1: test'), goal, el('p', '', e.how), two, say);
+  say.setAttribute('role', 'status'); two.append(yes, no); box.append(el('p', 'label', 'Test'), goal, el('p', '', e.how), two, say);
   onMarks(() => {
     const g = goalFor(id, w, store.marks), m = mark(k);
     goal.textContent = g.text; yes.setAttribute('aria-pressed', m === 'yes'); no.setAttribute('aria-pressed', m === 'no'); yes.disabled = no.disabled = locked(w, d);
@@ -41,47 +41,46 @@ function testBox(id, w, d, one) {
 }
 
 /* the Done button of an exercise. It holds a checkmark for every round, and each tap colours the next one. With all of them the whole card looks done.
-   In a test week the first one is the answer to the test. Undo takes the last one off again. */
+   In a test week it waits for the answer to the test, which has its own buttons. Undo takes the last round off again. */
 const TICK = '<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M3.5 10.5l6 6L20.5 4" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PAUSE = 800; // ms: a quick double tap is one tap
 function roundsRow(id, w, d, li) {
-  const box = el('div', 'rounds'), all = tickKey(w, d, id), old = oldKey(w, d, id), test = isTest(w), list = Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1), is = (r) => roundDone(w, d, id, r, store.marks);
+  const box = el('div', 'rounds'), all = tickKey(w, d, id), old = oldKey(w, d, id), list = roundsOf(w, d), is = (r) => roundDone(w, d, id, r, store.marks), testFirst = () => isTest(w) && !testDone(w, d, id, store.marks);
   let last = 0; const early = () => { const now = Date.now(), soon = now - last < PAUSE; if (!soon) last = now; return soon; };
   const takeOff = (r) => {
-    const answer = test && r === 1; if (answer && mark(testKey(w, id))) setMark(testKey(w, id));
-    for (const k of [answer ? '' : all, old]) if (k) {
-      if (mark(k)) { for (const x of list) if (x !== r && !(k === all && test && x === 1)) setMark(k + x, 'yes'); setMark(k); } // one mark for all rounds: keep the other ones
+    for (const k of [all, old]) if (k) {
+      if (mark(k)) { for (const x of k === old && isTest(w) ? [1, ...list] : list) if (x !== r) setMark(k + x, 'yes'); setMark(k); } // one mark for all rounds: keep the other ones
       if (mark(k + r)) setMark(k + r);
     }
   };
   const checks = () => { const s = el('span', 'checks'); s.innerHTML = TICK.repeat(list.length); return s; }, text = el('span'), marks = checks();
-  const done = push('tick', undefined, () => { const r = list.find((x) => !is(x)); if (locked(w, d) || !r || (test && r === 1) || early()) return; setMark(all + r, 'yes'); });
+  const done = push('tick', undefined, () => { const r = list.find((x) => !is(x)); if (locked(w, d) || !r || testFirst() || early()) return; setMark(all + r, 'yes'); });
   const undo = push('undo', 'Undo', () => { const r = list.filter(is).pop(); if (locked(w, d) || !r || early()) return; takeOff(r); }), full = el('p', 'big', 'All done!'), say = el('p', 'sr');
   undo.setAttribute('aria-label', 'Undo the last round'); say.setAttribute('role', 'status'); done.append(text, marks); full.append(checks()); box.append(done, full, undo, say);
   onMarks(() => {
-    const n = list.filter(is).length, ready = n === list.length, first = test && !is(1), off = locked(w, d);
+    const n = list.filter(is).length, ready = moveDone(w, d, id, store.marks), wait = testFirst(), off = locked(w, d);
     [...marks.children].forEach((s, i) => s.classList.toggle('on', i < n)); say.textContent = n + ' of ' + list.length + (list.length === 1 ? ' round done' : ' rounds done');
-    li.classList.toggle('done', ready); full.hidden = !ready; done.hidden = ready; text.textContent = first ? 'First tap Passed or Not yet' : 'Done'; done.classList.toggle('first', first); done.disabled = off || first; undo.hidden = off || !n;
+    li.classList.toggle('done', ready); full.hidden = !ready; done.hidden = ready; text.textContent = wait ? 'First tap Passed or Not yet' : 'Done'; done.classList.toggle('first', wait); done.disabled = off || wait; undo.hidden = off || !n;
   });
   return box;
 }
 
 /* one exercise card */
 function card(id, i, w, d) {
-  const e = EX[id], li = el('li', 'move'), body = el('div', 'body'), test = isTest(w), one = roundsIn(w, d) === 1, tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
+  const e = EX[id], li = el('li', 'move'), body = el('div', 'body'), test = isTest(w), tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
   const top = el('div'), next = el('div', 'next'), dose = el('p', 'dose'), same = el('p', 'quiet', 'The same as before, until your next test.'), words = el('div'), start = el('span'), other = el('span'), otherTip = tip('Start:', other), rounds = roundsRow(id, w, d, li);
   let shown = '', extra = '';
   body.append(el('h4', '', (i + 1) + '. ' + e.name));
-  if (test) { words.append(el('p', 'label', 'Round 2'), dose, otherTip); next.append(words); body.append(testBox(id, w, d, one)); if (!one) body.append(next); } else body.append(dose, same);
+  if (test) { words.append(el('p', 'label', '1 round'), dose, otherTip); next.append(words); body.append(testBox(id, w, d), next); } else body.append(dose, same);
   onMarks(() => {
-    const a = amountFor(id, w, store.marks), mv = test ? goalFor(id, w, store.marks).mv : a.mv, second = test && !one && a.mv !== mv ? a.mv : '';
+    const a = amountFor(id, w, store.marks), mv = test ? goalFor(id, w, store.marks).mv : a.mv, second = test && a.mv !== mv ? a.mv : '';
     dose.textContent = a.text; same.hidden = test || !a.held || w < 4;
-    start.textContent = !test && a.start || e.start; other.textContent = a.start || ''; otherTip.hidden = !a.start; // the test is always the full version, round 2 can start another way
+    start.textContent = !test && a.start || e.start; other.textContent = a.start || ''; otherTip.hidden = !a.start; // the test is always the full version, the round after it can start another way
     if (mv !== shown) { if (shown) drop(top.firstChild); top.replaceChildren(player(mv, e.name)); shown = mv; }
-    if (second !== extra) { if (extra) { drop(next.lastChild); next.lastChild.remove(); } if (second) { const p = player(second, e.name + ', round 2', true); p.classList.add('small'); next.append(p); } next.classList.toggle('pic', !!second); extra = second; }
+    if (second !== extra) { if (extra) { drop(next.lastChild); next.lastChild.remove(); } if (second) { const p = player(second, e.name + ', 1 round', true); p.classList.add('small'); next.append(p); } next.classList.toggle('pic', !!second); extra = second; }
   });
   body.append(tip('Start:', start), tip('Do it right:', e.cue), tip('Watch out:', e.miss));
-  if (e.db && d.db && !(test && one)) body.append(more('With a dumbbell (optional)', () => [el('p', '', e.db[1] + ' Start after 15 clean ones on each leg without it.'), player(e.db[0], e.name + ' with a dumbbell', true)].map((x) => { if (x.classList.contains('stage')) x.classList.add('small'); return x; })));
+  if (e.db && d.db) body.append(more('With a dumbbell (optional)', () => [el('p', '', e.db[1] + ' Start after 15 clean ones on each leg without it.'), player(e.db[0], e.name + ' with a dumbbell', true)].map((x) => { if (x.classList.contains('stage')) x.classList.add('small'); return x; })));
   body.append(more('More', () => [el('p', '', 'Trains: ' + e.why)].concat(e.note ? [el('p', 'tip', e.note)] : [], test && e.src ? [el('p', 'tip', 'The goal: ' + e.src)] : [])), rounds);
   li.append(top, body); return li;
 }
@@ -112,9 +111,8 @@ function dayView(d, w) {
   for (const [id, dose] of d.warm) { const li = el('li'), b = el('div', 'body'); b.append(el('h4', '', WARM[id]), el('p', 'dose', dose)); li.append(player(id, WARM[id], true), b); ul.append(li); }
   out.push(el('h3', 'part first', 'Warm-up'), todo([['2 rounds'], ['5 minutes', 'for both rounds']]), ul);
   const ol = el('ol', 'moves'); d.list.forEach((id, i) => ol.append(card(id, i, w, d)));
-  out.push(el('h3', 'part', test ? 'Test and exercises' : 'Exercises'), todo(roundsIn(w, d) === 1
-    ? [['1 round: test only', 'Rest 1 minute after each']] : test
-    ? [['Round 1: test', 'Rest 1 minute after each'], ['Round 2: smaller numbers', 'Rest ' + rest + ' seconds after each']]
+  out.push(el('h3', 'part', test ? 'Test and exercises' : 'Exercises'), todo(test
+    ? [['Test', 'Rest 1 minute after each'], ['Then 1 round', 'Rest ' + rest + ' seconds after each']]
     : [[d.rounds + ' rounds'], ['Rest ' + rest + ' seconds', 'after each exercise']]), ol, sessionBox(w, d));
   return out;
 }
@@ -157,7 +155,7 @@ function go(w, d, user) {
   if (w === 1) { const p = el('section', 'panel'); const ul = el('ul', 'points'); for (const [t, x] of START) { const li = el('li'); li.append(el('b', '', t)); if (x) li.append(x); ul.append(li); } p.append(el('h3', '', 'Before you start'), ul); out.push(p); }
   if (test) {
     const p = el('section', 'panel'), say = el('p', 'lead'); p.append(el('h3', '', w === 1 ? 'Start test this week' : 'Test this week'), say, testList(w)); out.push(p);
-    onMarks(() => { const ids = allTests(), yes = ids.filter((id) => mark(testKey(w, id)) === 'yes').length, no = ids.filter((id) => mark(testKey(w, id)) === 'no').length; say.textContent = yes + no ? yes + ' passed, ' + no + ' not yet, ' + (ids.length - yes - no) + ' to do.' : 'You test each exercise once, on its own day. It is round 1 of that day.'; });
+    onMarks(() => { const ids = allTests(), yes = ids.filter((id) => mark(testKey(w, id)) === 'yes').length, no = ids.filter((id) => mark(testKey(w, id)) === 'no').length; say.textContent = yes + no ? yes + ' passed, ' + no + ' not yet, ' + (ids.length - yes - no) + ' to do.' : 'You test each exercise once, on its own day. Then you do 1 round.'; });
   }
   const nav = el('nav', 'days'); nav.setAttribute('aria-label', 'Days');
   dayButtons = DAYS.map((x, i) => {
