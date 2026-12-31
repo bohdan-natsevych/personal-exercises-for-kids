@@ -8,6 +8,9 @@ globalThis.fetch = async (u, o = {}) => {
   const c = load(), say = (status, body = {}) => ({ status, ok: status === 200, json: async () => body }), url = new URL(String(u)), path = url.pathname, how = o.method || 'GET';
   if (c.offline) throw new Error('no internet');
   if (path === '/__/firebase/init.json') return c.settings === false ? say(404) : say(200, { projectId: settings.project, apiKey: 'KEY123', appId: '1:2:web:3' });
+  if (url.host.endsWith('.web.app')) { // a published site shows the files of the folder it was published from
+    const file = { '/': 'index.html', '/f/check': 'index.html' }[path] || path.slice(1); return (c.shown || []).includes(url.host.slice(0, -8)) ? { status: 200, ok: true, arrayBuffer: async () => readFileSync('site/' + file) } : say(404);
+  }
   if (url.host === 'firebaserules.googleapis.com') {
     if (o.headers.authorization !== 'Bearer owner-pass') return say(401, { error: { message: 'who are you' } });
     c.log.push(how + ' ' + path); keep(c);

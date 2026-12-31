@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+// Stand-in for the Firebase tool when it publishes. It writes down what it was asked, with the site from the settings file it was given.
+const fs = require('fs'), c = JSON.parse(fs.readFileSync(process.env.CLOUD, 'utf8')), args = process.argv.slice(2), what = args[2], value = (k) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
+const sites = c.sites || (c.sites = [value('--project')]); let site = '', result = {};
+if (what === 'hosting:sites:list') result = { sites: sites.map((s) => ({ name: 'projects/p/sites/' + s })) };
+if (what === 'hosting:sites:create') { site = args[3]; sites.push(site); }
+if (what === 'deploy') site = JSON.parse(fs.readFileSync(value('--config') || 'firebase.json', 'utf8')).hosting.site;
+if (what === 'hosting:channel:deploy') { site = JSON.parse(fs.readFileSync('firebase.json', 'utf8')).hosting.site + '--' + args[3]; result = { [value('--project')]: { url: 'https://' + site + '.web.app' } }; }
+const refused = c.noSite && what === 'hosting:sites:create' || what === 'deploy' && !sites.includes(site);
+if (!refused && /deploy/.test(what)) c.shown = [...(c.shown || []), site];
+c.log.push('firebase ' + what + (site && ' ' + site)); fs.writeFileSync(process.env.CLOUD, JSON.stringify(c));
+console.log(JSON.stringify(refused ? { status: 'error', error: 'not allowed' } : { status: 'success', result })); process.exit(refused ? 1 : 0);

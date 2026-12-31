@@ -67,4 +67,16 @@ for (const [name, cloud, pull, code, words] of [['pull request', fits, 'pr-7', 0
   if (pull) eq('  a preview has no way to the saved stars', [config(), readFileSync(join(folder, 'site/online.js'), 'utf8')], ['window.GYM_CONFIG = { preview: true };\n', readFileSync(new URL('../cloud/pretend-online.js', import.meta.url), 'utf8')]);
 }
 eq('the live page gets its settings', config(), 'window.GYM_CONFIG = {"projectId":"' + settings.project + '","apiKey":"KEY123","appId":"1:2:web:3"};\n');
+// the test page of the branch plan-editor
+{
+  const built = '<title>Home gymnastics week</title>\n<body>\n<p>page</p>\n', site = (f) => join(folder, 'site', f), page = () => readFileSync(site('index.html'), 'utf8'), at = place(online(fits)), env = (preview, ref) => ({ cwd: folder, env: { PREVIEW: preview, GITHUB_REF: ref } });
+  writeFileSync(site('index.html'), built); writeFileSync(join(folder, 'firebase.json'), readFileSync(join(top, 'firebase.json')));
+  let r = await go(at, 'ready.mjs', env('editor', 'refs/heads/plan-editor'));
+  eq('test page: no way to the saved stars, and it says what it is', [r.code, config(), readFileSync(site('online.js'), 'utf8') === readFileSync(join(top, 'cloud/pretend-online.js'), 'utf8'), page().includes('Test page. Nothing here changes the real stars.'), page().endsWith('<p>page</p>\n')], [0, 'window.GYM_CONFIG = { preview: true, keep: true };\n', true, true, true]);
+  const asked = () => at.read().log.filter((l) => /^firebase /.test(l)), editor = settings.editorSite, firsts = ['firebase hosting:sites:list', 'firebase hosting:sites:create ' + editor, 'firebase deploy ' + editor];
+  r = await go(at, 'publish.mjs', env('editor', 'refs/heads/plan-editor')); eq('test page: makes its own site once and publishes only there', [r.code, asked(), at.read().shown], [0, firsts, [editor]]);
+  r = await go(at, 'publish.mjs', env('editor', 'refs/heads/plan-editor')); eq('test page, published again', [r.code, asked(), at.read().shown.includes(settings.site)], [0, [...firsts, firsts[0], firsts[2]], false]);
+  const no = place(online({ ...fits, noSite: true })); r = await go(no, 'publish.mjs', env('editor', 'refs/heads/plan-editor')); eq('no site of its own: publishes nothing', [r.code, r.out.includes('::error title=Not published::'), no.read().shown], [1, true, undefined]);
+  for (const [name, preview, ref, code, shown] of [['main', '', 'refs/heads/main', 0, [settings.site]], ['a trial', 'try', 'refs/heads/try/x', 0, [settings.site + '--try']], ['plan-editor without its own page', '', 'refs/heads/plan-editor', 1, undefined]]) { const to = place(online(fits)); r = await go(to, 'publish.mjs', env(preview, ref)); eq('publishing ' + name, [r.code, to.read().shown], [code, shown]); }
+}
 console.log('setup checks', n, 'failed', bad); process.exit(bad ? 1 : 0);

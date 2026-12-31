@@ -4,3 +4,4 @@ test/run/
 *.log
 .firebase/
 gha-creds-*.json
+firebase.editor.json
