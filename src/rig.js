@@ -20,7 +20,7 @@ function basis(p) {
 }
 const toWorld = (B, l) => v3.add(v3.add(v3.mul(B.F, l[0]), v3.mul(B.U, l[1])), v3.mul(B.R, l[2]));
 function dir(B, a, ab, side) {
-  const ca = Math.cos(a * RAD), sa = Math.sin(a * RAD), cb = Math.cos((ab || 0) * RAD), sb = Math.sin((ab || 0) * RAD);
+  const ca = Math.cos(a * RAD), sa = Math.sin(a * RAD), cb = Math.cos(ab * RAD), sb = Math.sin(ab * RAD);
   return toWorld(B, [ca * cb, sa * cb, side * sb]);
 }
 function bend(a, target, l1, l2, pole) {
@@ -30,16 +30,23 @@ function bend(a, target, l1, l2, pole) {
   const q = v3.norm(v3.sub(pole, v3.mul(e, v3.dot(pole, e))));
   return { mid: v3.add(v3.add(a, v3.mul(e, x)), v3.mul(q, h)), end: v3.add(a, v3.mul(e, D)) };
 }
-function solve(p) {
+// A pose with everything it leaves out: the head in line with the trunk, feet flat, limbs straight ahead. Two poses are mixed only like this, or a part that one of them leaves out would stand still and then jump.
+const LEG = { ab: 0, f: -13.5, fa: 0, fp: 0, pole: [1, 0, 0] }, ARM = { ab: 0, pole: [-1, -1, 0] };
+function whole(p) {
+  const q = Object.assign({ hd: p.tc }, p);
+  for (const S of ['L', 'R']) for (const [k, base] of [['l' + S, LEG], ['a' + S, ARM]]) q[k] = Object.assign({}, base, { ab2: p[k].ab || 0 }, p[k]);
+  return q;
+}
+function solve(pose) {
+  const p = whole(pose);
   const B = basis(p), J = {}, C = p.hip || [0, 88, 0];
   const place = (shift) => {
     const hip = v3.add(C, shift);
     J.hip = hip;
     J.waist = v3.add(hip, v3.mul(dir(B, p.tp, 0, 1), LEN.pel));
     J.neck = v3.add(J.waist, v3.mul(dir(B, p.tc, 0, 1), LEN.ch));
-    const hd = p.hd === undefined ? p.tc : p.hd;
-    J.head = v3.add(J.neck, v3.mul(dir(B, hd, 0, 1), LEN.head));
-    J.up = dir(B, hd, 0, 1); J.face = dir(B, hd - 90, 0, 1);
+    J.head = v3.add(J.neck, v3.mul(dir(B, p.hd, 0, 1), LEN.head));
+    J.up = dir(B, p.hd, 0, 1); J.face = dir(B, p.hd - 90, 0, 1);
     J.pn = dir(B, p.tp - 90, 0, 1); J.cn = dir(B, p.tc - 90, 0, 1); J.B = B;
     for (const S of ['L', 'R']) {
       const s = S === 'R' ? 1 : -1, leg = p['l' + S], arm = p['a' + S];
@@ -47,21 +54,21 @@ function solve(p) {
       const sh = J['sh' + S] = v3.add(J.neck, v3.mul(B.R, s * LEN.sw));
       const ends = (t) => t.rel ? v3.add(hip, toWorld(B, t.rel)) : t.at;
       if (leg.rel || leg.at) {
-        const r = bend(h, ends(leg), LEN.th, LEN.sh, toWorld(B, leg.pole || [1, 0, 0]));
+        const r = bend(h, ends(leg), LEN.th, LEN.sh, toWorld(B, leg.pole));
         J['knee' + S] = r.mid; J['ank' + S] = r.end;
       } else {
         J['knee' + S] = v3.add(h, v3.mul(dir(B, leg.t, leg.ab, s), LEN.th));
-        J['ank' + S] = v3.add(J['knee' + S], v3.mul(dir(B, leg.s, leg.ab2 === undefined ? leg.ab : leg.ab2, s), LEN.sh));
+        J['ank' + S] = v3.add(J['knee' + S], v3.mul(dir(B, leg.s, leg.ab2, s), LEN.sh));
       }
-      const flat = dir(B, leg.f === undefined ? -13.5 : leg.f, leg.fa || 0, s);
-      const point = v3.norm(v3.sub(J['ank' + S], J['knee' + S])), k = leg.fp || 0;
+      const flat = dir(B, leg.f, leg.fa, s);
+      const point = v3.norm(v3.sub(J['ank' + S], J['knee' + S])), k = leg.fp;
       J['toe' + S] = v3.add(J['ank' + S], v3.mul(v3.norm(v3.add(v3.mul(flat, 1 - k), v3.mul(point, k))), LEN.ft));
       if (arm.rel || arm.at) {
-        const r = bend(sh, ends(arm), LEN.ua, LEN.fa, toWorld(B, arm.pole || [-1, -1, 0]));
+        const r = bend(sh, ends(arm), LEN.ua, LEN.fa, toWorld(B, arm.pole));
         J['elb' + S] = r.mid; J['hand' + S] = r.end;
       } else {
         J['elb' + S] = v3.add(sh, v3.mul(dir(B, arm.u, arm.ab, s), LEN.ua));
-        J['hand' + S] = v3.add(J['elb' + S], v3.mul(dir(B, arm.l, arm.ab2 === undefined ? arm.ab : arm.ab2, s), LEN.fa));
+        J['hand' + S] = v3.add(J['elb' + S], v3.mul(dir(B, arm.l, arm.ab2, s), LEN.fa));
       }
     }
   };
@@ -77,6 +84,11 @@ function mix(a, b, e) {
   if (a && typeof a === 'object') { const o = {}; for (const k in a) o[k] = b && k in b ? mix(a[k], b[k], e) : a[k]; return o; }
   return a;
 }
+function between(a, b, e) { // a pose on the way from a to b
+  const p = mix(whole(a), whole(b), e), z = Object.keys(Object.assign({}, a.zfix, b.zfix));
+  if (z.length) p.zfix = Object.fromEntries(z.map((k) => { const u = (a.zfix || {})[k] || 0; return [k, u + (((b.zfix || {})[k] || 0) - u) * e]; })); // what is drawn in front
+  return p;
+}
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 const total = (m) => m.keys.reduce((s, k) => s + k.hold + k.move, 0);
 function poseAt(m, time) { // part: 0 while she stays at the first key, 1 on the way to the next one, and so on
@@ -87,7 +99,7 @@ function poseAt(m, time) { // part: 0 while she stays at the first key, 1 on the
     t -= k.hold;
     if (t < k.move) {
       const x = t / k.move, e = k.lin ? x : ease(x);
-      const p = mix(k.p, k.to || n.p, e);
+      const p = between(k.p, k.to || n.p, e);
       for (const path in k.arc || {}) {
         const q = path.split('.'); let o = p; while (q.length > 1) o = o[q.shift()];
         o[q[0]] = v3.add(o[q[0]], v3.mul(k.arc[path], 4 * x * (1 - x)));
