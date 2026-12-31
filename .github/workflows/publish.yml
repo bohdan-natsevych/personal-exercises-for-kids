@@ -1,16 +1,16 @@
-# Every change is built and tested. A pull request gets a preview page. A change that reaches main goes live.
+# Every change is built and tested. A pull request and a branch that starts with try/ get a preview page. A change that reaches main goes live.
 name: Test and publish
 on:
   push:
-    branches: [main]
+    branches: [main, 'try/**']
   pull_request:
     branches: [main]
 
 permissions: {} # nothing by default, each job asks for what it needs
 
-concurrency: # one at a time for the live page, and only the newest for a pull request
-  group: ${{ github.event_name == 'pull_request' && format('pull-{0}', github.event.number) || 'live' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+concurrency: # one at a time for the live page, and only the newest for a preview
+  group: ${{ github.event_name == 'pull_request' && format('pull-{0}', github.event.number) || github.ref == 'refs/heads/main' && 'live' || 'try' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -44,10 +44,10 @@ jobs:
       contents: read
       id-token: write # a pass from GitHub that Google Cloud accepts for a few minutes, in place of a stored key
     environment:
-      name: ${{ github.event_name == 'push' && 'live' || 'preview' }}
+      name: ${{ github.ref == 'refs/heads/main' && 'live' || 'preview' }}
       url: ${{ steps.publish.outputs.url }}
     env:
-      PULL_REQUEST: ${{ github.event.number }} # empty when the change is on main
+      PREVIEW: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref != 'refs/heads/main' && 'try' || '' }} # empty when the change is on main
     steps:
       - uses: actions/checkout@v7
         with:

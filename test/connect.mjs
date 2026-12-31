@@ -60,11 +60,11 @@ for (const [name, trouble, want] of [ // each of these must stop before anything
 }
 // the check before publishing
 const folder = mkdtempSync(join(tmpdir(), 'site-')), config = () => readFileSync(join(folder, 'site/config.js'), 'utf8'), fits = { rulesets: { [OLD]: rulesFor(KEY) } }; mkdirSync(join(folder, 'site'));
-for (const [name, cloud, pull, code, words] of [['pull request', fits, '7', 0, 'in use: yes'], ['other rules, pull request', {}, '7', 0, '::warning title=Not ready for main::'], ['main', fits, '', 0, 'in use: yes'], ['other rules, main', {}, '', 1, '::error title=Not published::This version needs its own save rules'], ['no settings', { settings: false }, '', 1, 'Firebase did not give the page settings'], ['no internet', { offline: true }, '', 1, '::error title=Not published::']]) {
-  const at = place(online(cloud)), out = join(at.home, 'out'); writeFileSync(out, ''); const r = await go(at, 'ready.mjs', { cwd: folder, env: { PULL_REQUEST: pull, GITHUB_OUTPUT: out } });
+for (const [name, cloud, pull, code, words] of [['pull request', fits, 'pr-7', 0, 'in use: yes'], ['other rules, pull request', {}, 'pr-7', 0, '::warning title=Not ready for main::'], ['main', fits, '', 0, 'in use: yes'], ['other rules, main', {}, '', 1, '::error title=Not published::This version needs its own save rules'], ['no settings', { settings: false }, '', 1, 'Firebase did not give the page settings'], ['no internet', { offline: true }, '', 1, '::error title=Not published::']]) {
+  const at = place(online(cloud)), out = join(at.home, 'out'); writeFileSync(out, ''); const r = await go(at, 'ready.mjs', { cwd: folder, env: { PREVIEW: pull, GITHUB_OUTPUT: out } });
   eq('before publishing, ' + name, [r.code, r.out.includes(words), r.out.includes(KEY), safe(at.read())], [code, true, false, [0, true]]);
   if (!code) eq('  and hands over the way in', readFileSync(out, 'utf8').split('\n').slice(0, 2).map((l) => l.split('=')[0]), ['provider', 'account']);
-  if (pull) eq('  a preview has no way to the saved stars', config(), 'window.GYM_CONFIG = null; // a preview never opens the saved stars\n');
+  if (pull) eq('  a preview has no way to the saved stars', [config(), readFileSync(join(folder, 'site/online.js'), 'utf8')], ['window.GYM_CONFIG = { preview: true };\n', readFileSync(new URL('../cloud/pretend-online.js', import.meta.url), 'utf8')]);
 }
 eq('the live page gets its settings', config(), 'window.GYM_CONFIG = {"projectId":"' + settings.project + '","apiKey":"KEY123","appId":"1:2:web:3"};\n');
 console.log('setup checks', n, 'failed', bad); process.exit(bad ? 1 : 0);

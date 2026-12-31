@@ -1,12 +1,13 @@
 // Before publishing from GitHub: adds the page's public settings to site/ and checks that the save rules fit.
-// A preview gets no settings, so it cannot show or change what is saved, not even with the private link.
-import { appendFileSync, writeFileSync } from 'node:fs';
+// A preview gets pretend-online.js in place of the database, so it cannot show or change what is saved, not even with the private link.
+import { appendFileSync, copyFileSync, writeFileSync } from 'node:fs';
 import { mark, pageSettings, rulesInUse, settings } from './rules.mjs';
 
-const preview = !!process.env.PULL_REQUEST, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const preview = !!process.env.PREVIEW, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const HOW = 'The owner runs node cloud/connect.mjs in Google Cloud Shell, from a fresh copy of this repository, then re-runs this job.';
 let page; try { page = await pageSettings(); } catch (e) { console.log('::error title=Not published::' + e.message + '. ' + HOW); process.exit(1); }
-writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + (preview ? 'null; // a preview never opens the saved stars' : JSON.stringify(page) + ';') + '\n');
+writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + (preview ? '{ preview: true };' : JSON.stringify(page) + ';') + '\n');
+if (preview) copyFileSync(new URL('pretend-online.js', import.meta.url), 'site/online.js');
 
 let rules = 'unknown';
 for (let i = 0; i < 5 && rules === 'unknown'; i++) { if (i) await wait(3000); rules = await rulesInUse(page.apiKey); }
