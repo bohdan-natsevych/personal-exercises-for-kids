@@ -126,9 +126,9 @@ ul.steps li::before{content:"\2022"}
 .checks{flex:none;display:flex;gap:4px}
 .check{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--teal);display:grid;place-items:center}
 .check svg{width:38px;height:38px}
-.check path{visibility:hidden}
+.check path{opacity:.35}
 .check.on{color:#3a2a00}
-.check.on path{visibility:visible}
+.check.on path{opacity:1}
 .check.on circle{fill:var(--ball);stroke:var(--ball)}
 .check:disabled{opacity:1}
 .tick{flex:1;min-height:56px;padding:6px 10px;border-radius:16px;border:0;background:var(--lit);color:var(--lit-ink);font-size:20px}
