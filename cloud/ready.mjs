@@ -9,7 +9,7 @@ let page; try { page = await pageSettings(); } catch (e) { console.log('::error 
 writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + (preview ? '{ preview: true };' : JSON.stringify(page) + ';') + '\n');
 if (preview) {
   copyFileSync(new URL('pretend-online.js', import.meta.url), 'site/online.js');
-  writeFileSync('site/phone.html', '<!DOCTYPE html><title>The preview as wide as a phone</title><iframe title="Phone" src="/f/pretendpretendpretend" width="390" height="844"></iframe>\n'); // for browsers that cannot be made this narrow
+  writeFileSync('site/phone.html', '<!DOCTYPE html><title>The preview as wide as a phone, light and dark</title>' + ['light', 'dark'].map((c) => '<iframe title="Phone, ' + c + '" src="/f/pretendpretendpretend" width="390" height="900" style="color-scheme:' + c + '"></iframe>').join('') + '\n'); // for browsers that cannot be made this narrow or dark
 }
 
 let rules = 'unknown';

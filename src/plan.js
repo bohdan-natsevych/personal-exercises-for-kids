@@ -71,7 +71,7 @@ const START = [
   ['Good shape first', 'When you lose the shape in the drawing, stop that exercise.'],
   ['Stop if it hurts', 'Tell a parent and your coach. Tired muscles are fine. Pain is not. Resting when you are sick or hurt never costs your week bonus.'],
   ['Test weeks', 'Weeks 1, 4, 8 and 12. Try each goal and tap Passed or Not yet. Your next numbers change by themselves.'],
-  ['Stars', 'Tap each round when you have done it, then tap I\'m done. When a parent confirms it, you get 10 stars. All 3 sessions in a week give 10 more.']
+  ['Stars', 'Tap Done after each round of an exercise, then I\'m done at the end. When a parent confirms it, you get 10 stars. All 3 sessions in a week give 10 more.']
 ];
 const PARENT = [
   ['Time', 'Three home sessions of about 30 minutes, warm-up included. With 9 hours at the club that makes 10 and a half hours a week.'],
