@@ -44,7 +44,7 @@ const parentRow = (text, sub, ...buttons) => { const li = el('li'), t = el('span
 function waitPart() {
   const list = el('ul', 'rows'), none = el('p', 'lead', 'Nothing is waiting for you.');
   onMarks(() => {
-    const rows = []; for (let w = 1; w <= WEEKS; w++) for (const d of HOME) if (sessionState(w, d, store.marks) === 'wait') rows.push(parentRow('Week ' + w + ', ' + d.name, 'All ' + d.list.length + ' exercises ticked.' + testLine(w, d), push('btn main slim', 'Confirm', () => { if (isOpen()) setMark('ok-' + sid(w, d), 'yes'); }), push('btn slim', 'Send back', () => { if (isOpen()) setMark('done-' + sid(w, d), 'back'); })));
+    const rows = []; for (let w = 1; w <= WEEKS; w++) for (const d of HOME) if (sessionState(w, d, store.marks) === 'wait') rows.push(parentRow('Week ' + w + ', ' + d.name, 'All ' + d.list.length + ' exercises done.' + testLine(w, d), push('btn main slim', 'Confirm', () => { if (isOpen()) setMark('ok-' + sid(w, d), 'yes'); }), push('btn slim', 'Send back', () => { if (isOpen()) setMark('done-' + sid(w, d), 'back'); })));
     list.replaceChildren(...rows); none.hidden = !!rows.length;
   });
   return panel('Waiting for you', none, list);

@@ -79,11 +79,11 @@ function mix(a, b, e) {
 }
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
 const total = (m) => m.keys.reduce((s, k) => s + k.hold + k.move, 0);
-function poseAt(m, time) {
+function poseAt(m, time) { // part: 0 while she stays at the first key, 1 on the way to the next one, and so on
   const T = total(m); let t = ((time % T) + T) % T;
   for (let i = 0; i < m.keys.length; i++) {
     const k = m.keys[i], n = m.keys[(i + 1) % m.keys.length];
-    if (t < k.hold) return { p: k.p, cap: k.cap, i, e: 0 };
+    if (t < k.hold) return { p: k.p, i, part: 2 * i };
     t -= k.hold;
     if (t < k.move) {
       const x = t / k.move, e = k.lin ? x : ease(x);
@@ -92,11 +92,11 @@ function poseAt(m, time) {
         const q = path.split('.'); let o = p; while (q.length > 1) o = o[q.shift()];
         o[q[0]] = v3.add(o[q[0]], v3.mul(k.arc[path], 4 * x * (1 - x)));
       }
-      return { p, cap: k.go || n.cap, i, e };
+      return { p, i, part: 2 * i + 1 };
     }
     t -= k.move;
   }
-  return { p: m.keys[0].p, cap: m.keys[0].cap, i: 0, e: 0 };
+  return { p: m.keys[0].p, i: 0, part: 0 };
 }
 function camera(m, p) {
   const a = (p.cam === undefined ? (m.view || 14) : p.cam) * RAD, b = (m.tilt === undefined ? 9 : m.tilt) * RAD;
@@ -179,6 +179,10 @@ function floor(m, p) {
   const quad = (x0, x1, z0, z1, c) => `<path d="${pathOf([[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]].map((q) => P(q)))}Z" fill="${c}"/>`;
   if (m.mat) s += quad(m.mat[0], m.mat[1], -30, 30, 'var(--mat)');
   if (m.wall !== undefined) { const a = P([m.wall, 0, -26]), b = P([m.wall, 0, 26]); s = `<path d="M${n1(b[0])} ${n1(b[1])}V-210H160V${n1(b[1])}Z" fill="var(--wall)"/><path d="M${n1(b[0])} ${n1(b[1])}V-210" stroke="var(--fig-far)" stroke-width="2" fill="none"/>` + s; }
+  if (m.seams) { // plain lines across the floor that slide back as she walks
+    const off = ((p.fl || 0) % m.seams + m.seams) % m.seams;
+    for (let x = -m.seams * 3; x <= m.seams * 4; x += m.seams) s += `<path d="${pathOf([P([x - off, 0, 0]), P([x - off, 0, 130])])}" stroke="var(--mat)" stroke-width="2" fill="none"/>`;
+  }
   if (m.dots) {
     const off = ((p.fl || 0) % m.dots + m.dots) % m.dots;
     for (let x = -m.dots * 4; x <= m.dots * 4; x += m.dots) { const q = P([x - off + (m.dotX || 0), 0, m.dotZ || 0]); s += `<ellipse cx="${n1(q[0])}" cy="${n1(q[1])}" rx="${m.dotR || 9}" ry="${(m.dotR || 9) / 3.4}" fill="var(--dot)"/>`; }
@@ -214,7 +218,7 @@ function trace(m) {
 }
 function draw(m, time) {
   const q = poseAt(m, time), f = figure(m, q.p);
-  return { svg: floor(m, q.p) + (m.traceSvg === undefined ? (m.traceSvg = trace(m)) : m.traceSvg) + (m.under ? guides(m, q.p, f.J, f.cam) : '') + f.svg + (m.under ? '' : guides(m, q.p, f.J, f.cam)), cap: q.cap, key: q.i };
+  return { svg: floor(m, q.p) + (m.traceSvg === undefined ? (m.traceSvg = trace(m)) : m.traceSvg) + (m.under ? guides(m, q.p, f.J, f.cam) : '') + f.svg + (m.under ? '' : guides(m, q.p, f.J, f.cam)), part: q.part };
 }
 const TIGHT = '-100 -205 200 219', VIEW = '-145 -201 290 219', LOW = '-130 -108 260 126';
 const boxOf = (m) => m.box || (m.low ? LOW : VIEW);

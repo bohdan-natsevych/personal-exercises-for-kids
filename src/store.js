@@ -3,7 +3,7 @@
    A tap without internet waits in the browser and is sent when the internet is back. */
 const store = { docs: {}, marks: {}, payments: [], rate: RATE, pin: null, mode: 'wait', online: null, waiting: false, failed: false, change() {} };
 const DAY = '(tue|fri|sun)', num = (x) => typeof x === 'number' && isFinite(x) && x >= 0, KINDS = [
-  [/^test-\d+-[a-z]+$/, (v) => v.value === 'yes' || v.value === 'no'], [new RegExp('^tick-\\d+-' + DAY + '-[a-z]+$'), (v) => v.value === 'yes'],
+  [/^test-\d+-[a-z]+$/, (v) => v.value === 'yes' || v.value === 'no'], [new RegExp('^tick-\\d+-' + DAY + '-[a-z]+\\d?$'), (v) => v.value === 'yes'],
   [new RegExp('^done-\\d+-' + DAY + '$'), (v) => v.value === 'waiting' || v.value === 'back'], [new RegExp('^ok-\\d+-' + DAY + '$'), (v) => v.value === 'yes' || v.value === 'excused'],
   [/^paid-[a-z0-9]+$/, (v) => Array.isArray(v.items) && v.items.every((i) => typeof i === 'string') && num(v.cents) && num(v.stars) && typeof v.at === 'string'],
   [/^rate$/, (v) => num(v.cents) && v.cents > 0], [/^pin$/, (v) => typeof v.salt === 'string' && typeof v.hash === 'string']];

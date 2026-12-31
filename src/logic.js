@@ -22,6 +22,14 @@ const allTests = () => DAYS.flatMap(testsOf);
 
 /* Stars. Nothing is counted up and saved: what she earned comes from the confirmed sessions, what is paid from the payments. */
 const HOME = DAYS.filter((d) => d.kind === 'home'), sid = (w, d) => w + '-' + d.tab.toLowerCase();
+/* Rounds. Each one has its own mark: the name of the exercise with the number of the round behind it. In a test week round 1 is the test, so its mark is the answer to the test.
+   A mark without a number means all rounds. The page saved only that one before every round had its own button, so it always counts. */
+const tickKey = (w, d, id) => 'tick-' + sid(w, d) + '-' + id;
+const roundsIn = (w, d) => (d.single || []).includes(w) ? 1 : TEST_WEEKS.includes(w) ? 2 : d.rounds;
+const hasTest = (w, d, id) => TEST_WEEKS.includes(w) && testsOf(d).includes(id);
+const roundDone = (w, d, id, r, marks) => !!(r === 1 && hasTest(w, d, id) ? marks[testKey(w, id)] : marks[tickKey(w, d, id)] || marks[tickKey(w, d, id) + r]);
+const moveDone = (w, d, id, marks) => Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1).every((r) => roundDone(w, d, id, r, marks));
+
 function sessionState(w, d, marks) { // open, back (sent back), wait (for a parent), ok (confirmed), rest (excused)
   const ok = marks['ok-' + sid(w, d)], done = marks['done-' + sid(w, d)];
   return ok === 'yes' ? 'ok' : ok === 'excused' ? 'rest' : done === 'waiting' ? 'wait' : done === 'back' ? 'back' : 'open';

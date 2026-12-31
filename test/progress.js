@@ -2,7 +2,7 @@
 // test/online-names.json holds every version of the plan that has been online. Marks made with each of them must be read by the page of today and give at least the same stars.
 // When a change fails here, keep the old name, or let a new test count only from a later week. For a new plan, add its names at the end of the file and never change an older entry.
 const fs = require('fs'), path = require('path'), vm = require('vm'), src = (f) => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
-const P = vm.runInNewContext(src('plan.js') + src('logic.js') + src('store.js') + ';({ WEEKS, TEST_WEEKS, STARS, RATE, HOME, earnedItems, testsOf, okDoc })'), versions = JSON.parse(fs.readFileSync(path.join(__dirname, 'online-names.json'), 'utf8'));
+const P = vm.runInNewContext(src('plan.js') + src('logic.js') + src('store.js') + ';({ WEEKS, TEST_WEEKS, STARS, RATE, HOME, earnedItems, testsOf, okDoc, moveDone, tickKey, roundsIn })'), versions = JSON.parse(fs.readFileSync(path.join(__dirname, 'online-names.json'), 'utf8'));
 let n = 0, bad = 0; const check = (what, ok) => { n++; if (!ok) { bad++; console.log('FAIL ' + what); } };
 for (const v of versions) {
   const days = Object.keys(v.days), marks = {}, before = [];
@@ -14,9 +14,12 @@ for (const v of versions) {
     before.push('b-' + w); if (v.testWeeks.includes(w)) before.push('t-' + w);
     const now = Array.from(P.earnedItems(marks)), gone = before.filter((i) => !now.includes(i)); check('online since ' + v.since + ', everything done up to week ' + w + ': these would be gone: ' + gone.join(', '), !gone.length);
   }
+  const lost = Object.entries(v.days).flatMap(([d, ids]) => { const day = P.HOME.find((x) => x.tab.toLowerCase() === d); return ids.flatMap((id) => [v.testWeeks[0], v.testWeeks[0] + 1].filter((w) => !P.moveDone(w, day, id, { ['tick-' + w + '-' + d + '-' + id]: 'yes', ['test-' + w + '-' + id]: 'yes' })).map((w) => w + '-' + d + '-' + id)); });
+  check('online since ' + v.since + ', a tick from then does not count as all rounds: ' + lost.slice(0, 5).join(', '), !lost.length);
   const hidden = Object.keys(marks).filter((k) => !P.okDoc(k, { value: marks[k] })); check('online since ' + v.since + ', the page would not read: ' + hidden.slice(0, 5).join(', '), !hidden.length);
   check('a session gives fewer stars than before', P.STARS >= v.stars); check('10 stars are worth less than before', P.RATE >= v.rate);
 }
+const names = P.HOME.flatMap((d) => d.list.flatMap((id) => Array.from({ length: P.roundsIn(P.WEEKS - 1, d) }, (_, i) => P.tickKey(P.WEEKS - 1, d, id) + (i + 1)))); check('the page would not read some of its own rounds', names.length > 0 && names.every((k) => P.okDoc(k, { value: 'yes' }) && /^tick-[1-9][0-9]?-[a-z]{3}-[a-z0-9]{2,20}$/.test(k)));
 const last = versions.at(-1), today = { weeks: P.WEEKS, testWeeks: Array.from(P.TEST_WEEKS), days: Object.fromEntries(Array.from(P.HOME).map((d) => [d.tab.toLowerCase(), Array.from(P.testsOf(d))])) };
 check('the plan has other names than the last entry in test/online-names.json: add a new entry for it: ' + JSON.stringify(today), JSON.stringify(today) === JSON.stringify({ weeks: last.weeks, testWeeks: last.testWeeks, days: last.days }));
 console.log('progress checks', n, 'failed', bad); process.exit(bad ? 1 : 0);
