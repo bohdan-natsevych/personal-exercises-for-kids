@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home gymnastics week</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b2126);--ink:light-dark(#0d3138,#e6f6f4);--soft:light-dark(#46666c,#a3c4c6);--line:light-dark(#d3e8e6,#1f4249);--card:light-dark(#ffffff,#10292f);
+--band:light-dark(#0a7c82,#0e3b42);--band-ink:light-dark(#ffffff,#e6f6f4);--teal:light-dark(#0a7c82,#5fd0cf);--dose:light-dark(#b8301f,#ff9485);
+--stage:light-dark(#dff5f2,#14343b);--fig:light-dark(#12424a,#eafaf7);--fig-far:light-dark(#74a9ad,#7fa9ad);--suit:light-dark(#0f8f94,#2aaeb0);--work:light-dark(#ff5a45,#ff6a55);--hair:light-dark(#0c2f36,#b5713f);--eye:#0c2f36;--face:#fff3ea;--ball:#ffc22e;--metal:light-dark(#8a5a00,#d9a53a);--shine:#fff6d8;--floor:light-dark(#c9ebe6,#1a434b);--mat:light-dark(#8fd0c9,#27646a);--wall:light-dark(#c3e6e2,#1d4a52);--dot:light-dark(#ff9d8a,#c56a58);--guide:light-dark(#12424a,#cfeeea)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Fredoka,Nunito,system-ui,sans-serif;font-weight:600;margin:0;text-wrap:balance}
+p{margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+button{font:700 17px/1.2 Nunito,system-ui,sans-serif;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.55}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--work);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--band);color:var(--band-ink);padding:20px 0 18px}
+h1{font-size:clamp(30px,8vw,44px);line-height:1.05}
+.stars{margin-top:10px}
+.stars svg{display:block;width:30px;height:30px;margin-right:8px}
+.score{display:flex;align-items:center;font:600 25px/1.15 Fredoka,Nunito,system-ui,sans-serif}
+.wait{margin-top:4px;font-weight:700}
+.foot{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
+.foot .btn{border-color:currentColor;color:inherit}
+.weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.weeks button{min-height:62px;padding:6px 2px;border:2px solid currentColor;border-radius:16px;background:transparent;display:grid;place-content:center;justify-items:center;gap:3px}
+.weeks b{font:600 24px/1 Fredoka,Nunito,system-ui,sans-serif}
+.weeks span{font-size:13px;line-height:1}
+.weeks .done{background:var(--ball);border-color:var(--ball);color:#3a2a00}
+.weeks [aria-current]{background:var(--band-ink);border-color:var(--band-ink);color:var(--band)}
+.weeks .done[aria-current]{background:var(--ball);color:#3a2a00;border-color:var(--band-ink);box-shadow:0 0 0 3px var(--band-ink)}
+.save{flex:1 1 200px;font-size:15px}
+main.wrap{padding-top:22px;padding-bottom:56px}
+h2{font-size:34px;line-height:1.1}
+.meta{margin-top:4px;font-weight:700;color:var(--teal)}
+.lead{margin-top:6px;max-width:60ch}
+.finish{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.big{font:600 21px/1.25 Fredoka,Nunito,system-ui,sans-serif}
+.btn{white-space:nowrap;min-height:52px;padding:0 20px;border-radius:26px;border:2px solid var(--teal);background:transparent;color:var(--teal)}
+.btn.main{background:var(--band);color:var(--band-ink);border-color:var(--band)}
+.btn.slim{min-height:46px;padding:0 16px;font-size:16px}
+.gap{margin-top:16px}
+.sum{margin-top:6px;font:600 44px/1.1 Fredoka,Nunito,system-ui,sans-serif}
+input.pin{width:130px;min-height:52px;padding:0 14px;border:2px solid var(--teal);border-radius:16px;background:var(--card);color:var(--ink);font:700 22px/1 Nunito,system-ui,sans-serif}
+#pin-box{letter-spacing:.3em}
+.hide{-webkit-text-security:disc}
+input:focus-visible{outline:3px solid var(--work);outline-offset:2px}
+.rows{list-style:none;margin:12px 0 0;padding:0}
+.rows li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--floor)}
+.rows li>span:first-child{flex:1 1 170px}
+.rows b,.rows small{display:block}
+.rows small{font-size:16px;color:var(--soft)}
+.acts{display:flex;gap:8px}
+.panel{margin-top:22px;border-radius:20px;background:var(--stage);padding:18px 18px 20px}
+.panel h3,.part{font-size:25px;line-height:1.15}
+.panel dl{margin:12px 0 0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+dt{font-weight:700;color:var(--teal)}
+dd{margin:0}
+details{margin-top:12px}
+summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;color:var(--teal);cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font:600 24px/1 Fredoka,sans-serif;width:16px;text-align:center}
+[open]>summary::before{content:"\2212"}
+.days{position:sticky;top:0;z-index:5;background:var(--bg);margin:22px -8px 0;padding:6px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.days button{min-height:58px;padding:4px 0;border:0;border-radius:14px;background:transparent;color:var(--soft);display:grid;place-content:center;justify-items:center;gap:3px;font-size:16px;line-height:1.1}
+.days span{font-size:13px;font-weight:600}
+.days .home{background:var(--stage);color:var(--ink)}
+.days .home.ok{background:var(--ball);color:#3a2a00}
+.days [aria-current],.days .home[aria-current]{background:var(--band);color:var(--band-ink)}
+.days .home.ok[aria-current]{box-shadow:inset 0 -5px 0 var(--ball)}
+.day h3{font-size:28px;line-height:1.15;margin-top:18px}
+.part{margin-top:26px}
+.part.first{margin-top:18px}
+.warm,.moves{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.moves{gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.warm li,.move{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--card)}
+.warm li{display:flex;flex-direction:column}
+.warm .stage{display:flex;flex-direction:column;justify-content:flex-end;flex:1 0 auto}
+.warm .cap,.small .cap{display:none}
+.warm .play,.small .play{right:4px;bottom:4px;background:transparent;color:var(--teal)}
+.warm h4{font-size:18px;line-height:1.2}
+.warm .body{padding:10px 12px 12px}
+.warm .dose{font-size:17px}
+.stage{position:relative;background:var(--stage)}
+.stage .frames{display:flex}
+.stage svg{display:block;width:100%;height:auto;flex:1 1 0;min-width:0}
+.cap{min-height:44px;padding:8px 60px 10px 16px;font-weight:700;font-size:16px;line-height:1.3;background:var(--floor);display:flex;align-items:center}
+.play{position:absolute;right:8px;bottom:6px;width:44px;height:44px;border:0;border-radius:50%;background:var(--band);color:var(--band-ink);display:grid;place-items:center}
+.stage .play svg{width:18px;height:18px;flex:none}
+.body{padding:14px 16px 16px}
+.move h4{font-size:22px;line-height:1.2}
+.dose{margin-top:3px;font:600 21px/1.25 Fredoka,Nunito,system-ui,sans-serif;color:var(--dose)}
+.tip{margin-top:10px}
+.tip b{color:var(--teal)}
+.quiet{margin-top:4px;color:var(--soft);font-size:16px}
+.test{margin-top:12px;border-radius:16px;background:var(--stage);padding:12px 14px 14px}
+.label{font-weight:700;font-size:16px}
+.tick{display:block;width:100%;margin-top:16px;min-height:56px;border-radius:16px;border:2px solid var(--teal);background:var(--card);color:var(--teal);font-size:18px}
+.tick[aria-pressed=true]{background:var(--ball);border-color:var(--ball);color:#3a2a00}
+.tick[aria-pressed=true]:disabled{opacity:1}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.two button{min-height:56px;border-radius:16px;border:2px solid var(--teal);background:var(--card);color:var(--teal);font-size:18px}
+.two .yes[aria-pressed=true]{background:var(--ball);border-color:var(--ball);color:#3a2a00}
+.two .no[aria-pressed=true]{background:var(--band);border-color:var(--band);color:var(--band-ink)}
+.next{margin-top:12px;display:grid;gap:10px;align-items:center}
+.next.pic{grid-template-columns:minmax(0,1fr) 130px}
+.next .stage{border-radius:14px;overflow:hidden}
+.all{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:0 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.all h4{font-size:19px;margin:10px 0 2px}
+.all ul{list-style:none;margin:0;padding:0}
+.all ul li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 0;border-top:1px solid var(--line);line-height:1.3}
+.all i{font-style:normal;font-weight:700;color:var(--soft)}
+.all i.yes{color:var(--teal)}
+.all i.no{color:var(--dose)}
+.end{margin-top:30px;border-radius:20px;background:var(--stage);padding:18px}
+.end.yay{background:var(--ball);color:#3a2a00}
+.end.yay .btn{background:#0d3138;color:#fff;border-color:#0d3138}
+@media(min-width:620px){.weeks{grid-template-columns:repeat(6,minmax(0,1fr))}.warm{grid-template-columns:repeat(4,minmax(0,1fr))}.days button{font-size:18px}.days span{font-size:15px}}
+@media(min-width:1000px){.weeks{grid-template-columns:repeat(12,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Home gymnastics week</h1>
+<div class="stars" hidden><p class="score"><span id="star"></span><span id="score" role="status"></span></p><p class="wait" id="wait" hidden></p></div>
+<div class="weeks" id="weeks" role="group" aria-label="Pick your week"></div>
+<div class="foot"><p class="save" id="save" role="status"></p><button type="button" class="btn slim" id="parents">For parents</button></div>
+</div></header>
+<main class="wrap" id="main"></main>
+<script src="/config.js"></script>
+<script src="/online.js"></script>
+<script>
+{
+/*RIG*/
+/*MOVES*/
+/*PLAN*/
+/*LOGIC*/
+/*STORE*/
+const main = document.getElementById('main'), weeksBox = document.getElementById('weeks'), scoreBox = document.getElementById('score'), saveBox = document.getElementById('save'), waitBox = document.getElementById('wait');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const push = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
+const ICON = { pause: '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3v12M13 3v12" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>', play: '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' };
+let players = [];
+const timeOf = (m, i) => { let t = 0; for (let k = 0; k < i; k++) t += m.keys[k].hold + m.keys[k].move; return t + m.keys[i].hold / 2; };
+const mainKey = (m) => m.show === undefined ? m.keys.reduce((b, k, i) => (k.hold > m.keys[b].hold ? i : b), 0) : m.show;
+function player(id, name, small) {
+  const m = M[id], box = el('div', 'stage'), frames = el('div', 'frames'), cap = el('p', 'cap'), btn = el('button', 'play');
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), two = document.createElementNS(NS, 'svg');
+  for (const s of [svg, two]) { s.setAttribute('viewBox', small && !m.low && !m.wide ? TIGHT : boxOf(m)); s.setAttribute('role', 'img'); }
+  btn.type = 'button';
+  frames.append(svg); box.append(frames, cap, btn);
+  const P = { m, box, t: 0, on: !still.matches, seen: false, last: '' };
+  P.paint = () => { const d = draw(m, P.t); svg.innerHTML = d.svg; if (d.cap !== P.last) { cap.textContent = P.last = d.cap; } };
+  P.show = () => {
+    btn.innerHTML = P.on ? ICON.pause : ICON.play; btn.setAttribute('aria-label', (P.on ? 'Pause: ' : 'Play: ') + name);
+    if (!P.on && P.t === 0) { // still pictures: start and main position, or only the main one when small
+      const a = draw(m, timeOf(m, 0)), b = draw(m, timeOf(m, mainKey(m)));
+      svg.innerHTML = small ? b.svg : a.svg; if (!small) { two.innerHTML = b.svg; frames.append(two); } cap.textContent = P.last = a.cap === b.cap ? a.cap : a.cap + ', then: ' + b.cap;
+      svg.setAttribute('aria-label', name + (small ? '' : ', start position')); two.setAttribute('aria-label', name + ', main position');
+    } else { two.remove(); svg.setAttribute('aria-label', 'Moving drawing of ' + name); P.paint(); }
+  };
+  btn.addEventListener('click', () => { P.on = !P.on; P.show(); if (P.on) run(); });
+  P.show(); players.push(P); watch.observe(box); box.player = P;
+  return box;
+}
+let running = false, before = 0;
+function run() { if (!running) { running = true; before = 0; requestAnimationFrame(tick); } }
+function tick(now) {
+  const dt = before ? Math.min(0.1, (now - before) / 1000) : 0; before = now; let any = false;
+  for (const P of players) if (P.on && P.seen) { any = true; P.t += dt; P.paint(); }
+  if (any) requestAnimationFrame(tick); else running = false;
+}
+const watch = new IntersectionObserver((list) => { for (const e of list) e.target.player.seen = e.isIntersecting; run(); }, { rootMargin: '60px' });
+const drop = (box) => { watch.unobserve(box); players = players.filter((P) => P.box !== box); };
+/*APP*/
+/*PARENT*/
+}
+</script>
+</body>
+</html>

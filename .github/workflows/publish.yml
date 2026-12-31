@@ -1,0 +1,67 @@
+# Every change is built and tested. A pull request gets a preview page. A change that reaches main goes live.
+name: Test and publish
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions: {} # nothing by default, each job asks for what it needs
+
+concurrency: # one at a time for the live page, and only the newest for a pull request
+  group: ${{ github.event_name == 'pull_request' && format('pull-{0}', github.event.number) || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6 # for Firebase's test server
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+
+  publish:
+    needs: test
+    # Never for a pull request from a copy of the repository: GitHub would give it no pass to publish anyway.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # a pass from GitHub that Google Cloud accepts for a few minutes, in place of a stored key
+    environment:
+      name: ${{ github.event_name == 'push' && 'live' || 'preview' }}
+      url: ${{ steps.publish.outputs.url }}
+    env:
+      PULL_REQUEST: ${{ github.event.number }} # empty when the change is on main
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - id: ready
+        run: node cloud/ready.mjs
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ steps.ready.outputs.provider }}
+          service_account: ${{ steps.ready.outputs.account }}
+      - id: publish
+        run: node cloud/publish.mjs

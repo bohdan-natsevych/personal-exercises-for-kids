@@ -1,0 +1,220 @@
+/* A small jointed figure: x = forward, y = up, z = the figure's right side. */
+const RAD = Math.PI / 180;
+const LEN = { th: 42, sh: 40, ft: 15, pel: 22, ch: 24, head: 20.5, ua: 23, fa: 23, hw: 6.5, sw: 11 };
+const HEAD_R = 12.5, BALL_R = 11;
+const v3 = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  len: (a) => Math.hypot(a[0], a[1], a[2]),
+  norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+};
+function basis(p) {
+  if (p.phi !== undefined) { // lying or propped on the left side, front to the viewer
+    const c = Math.cos(p.phi * RAD), s = Math.sin(p.phi * RAD);
+    return { F: [0, 0, 1], U: [c, s, 0], R: [-s, c, 0] };
+  }
+  const y = (p.yaw || 0) * RAD, c = Math.cos(y), s = Math.sin(y);
+  return { F: [c, 0, -s], U: [0, 1, 0], R: [s, 0, c] };
+}
+const toWorld = (B, l) => v3.add(v3.add(v3.mul(B.F, l[0]), v3.mul(B.U, l[1])), v3.mul(B.R, l[2]));
+function dir(B, a, ab, side) {
+  const ca = Math.cos(a * RAD), sa = Math.sin(a * RAD), cb = Math.cos((ab || 0) * RAD), sb = Math.sin((ab || 0) * RAD);
+  return toWorld(B, [ca * cb, sa * cb, side * sb]);
+}
+function bend(a, target, l1, l2, pole) {
+  let d = v3.sub(target, a), D = v3.len(d);
+  D = Math.min(Math.max(D, 1), l1 + l2 - 0.01);
+  const e = v3.norm(d), x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  const q = v3.norm(v3.sub(pole, v3.mul(e, v3.dot(pole, e))));
+  return { mid: v3.add(v3.add(a, v3.mul(e, x)), v3.mul(q, h)), end: v3.add(a, v3.mul(e, D)) };
+}
+function solve(p) {
+  const B = basis(p), J = {}, C = p.hip || [0, 88, 0];
+  const place = (shift) => {
+    const hip = v3.add(C, shift);
+    J.hip = hip;
+    J.waist = v3.add(hip, v3.mul(dir(B, p.tp, 0, 1), LEN.pel));
+    J.neck = v3.add(J.waist, v3.mul(dir(B, p.tc, 0, 1), LEN.ch));
+    const hd = p.hd === undefined ? p.tc : p.hd;
+    J.head = v3.add(J.neck, v3.mul(dir(B, hd, 0, 1), LEN.head));
+    J.up = dir(B, hd, 0, 1); J.face = dir(B, hd - 90, 0, 1);
+    J.pn = dir(B, p.tp - 90, 0, 1); J.cn = dir(B, p.tc - 90, 0, 1); J.B = B;
+    for (const S of ['L', 'R']) {
+      const s = S === 'R' ? 1 : -1, leg = p['l' + S], arm = p['a' + S];
+      const h = J['hip' + S] = v3.add(hip, v3.mul(B.R, s * LEN.hw));
+      const sh = J['sh' + S] = v3.add(J.neck, v3.mul(B.R, s * LEN.sw));
+      const ends = (t) => t.rel ? v3.add(hip, toWorld(B, t.rel)) : t.at;
+      if (leg.rel || leg.at) {
+        const r = bend(h, ends(leg), LEN.th, LEN.sh, toWorld(B, leg.pole || [1, 0, 0]));
+        J['knee' + S] = r.mid; J['ank' + S] = r.end;
+      } else {
+        J['knee' + S] = v3.add(h, v3.mul(dir(B, leg.t, leg.ab, s), LEN.th));
+        J['ank' + S] = v3.add(J['knee' + S], v3.mul(dir(B, leg.s, leg.ab2 === undefined ? leg.ab : leg.ab2, s), LEN.sh));
+      }
+      const flat = dir(B, leg.f === undefined ? -13.5 : leg.f, leg.fa || 0, s);
+      const point = v3.norm(v3.sub(J['ank' + S], J['knee' + S])), k = leg.fp || 0;
+      J['toe' + S] = v3.add(J['ank' + S], v3.mul(v3.norm(v3.add(v3.mul(flat, 1 - k), v3.mul(point, k))), LEN.ft));
+      if (arm.rel || arm.at) {
+        const r = bend(sh, ends(arm), LEN.ua, LEN.fa, toWorld(B, arm.pole || [-1, -1, 0]));
+        J['elb' + S] = r.mid; J['hand' + S] = r.end;
+      } else {
+        J['elb' + S] = v3.add(sh, v3.mul(dir(B, arm.u, arm.ab, s), LEN.ua));
+        J['hand' + S] = v3.add(J['elb' + S], v3.mul(dir(B, arm.l, arm.ab2 === undefined ? arm.ab : arm.ab2, s), LEN.fa));
+      }
+    }
+  };
+  place([0, 0, 0]);
+  if (p.pin) place(v3.sub(p.pin.at, J[p.pin.j]));
+  if (p.ball) J.ball = p.ball;
+  if (p.ballOn) J.ball = v3.add(J['hand' + p.ballOn], [0, BALL_R + 2.5, 0]);
+  return J;
+}
+function mix(a, b, e) {
+  if (typeof a === 'number') return a + ((b === undefined ? a : b) - a) * e;
+  if (Array.isArray(a)) return a.map((x, i) => mix(x, b[i], e));
+  if (a && typeof a === 'object') { const o = {}; for (const k in a) o[k] = b && k in b ? mix(a[k], b[k], e) : a[k]; return o; }
+  return a;
+}
+const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+const total = (m) => m.keys.reduce((s, k) => s + k.hold + k.move, 0);
+function poseAt(m, time) {
+  const T = total(m); let t = ((time % T) + T) % T;
+  for (let i = 0; i < m.keys.length; i++) {
+    const k = m.keys[i], n = m.keys[(i + 1) % m.keys.length];
+    if (t < k.hold) return { p: k.p, cap: k.cap, i, e: 0 };
+    t -= k.hold;
+    if (t < k.move) {
+      const x = t / k.move, e = k.lin ? x : ease(x);
+      const p = mix(k.p, k.to || n.p, e);
+      for (const path in k.arc || {}) {
+        const q = path.split('.'); let o = p; while (q.length > 1) o = o[q.shift()];
+        o[q[0]] = v3.add(o[q[0]], v3.mul(k.arc[path], 4 * x * (1 - x)));
+      }
+      return { p, cap: k.go || n.cap, i, e };
+    }
+    t -= k.move;
+  }
+  return { p: m.keys[0].p, cap: m.keys[0].cap, i: 0, e: 0 };
+}
+function camera(m, p) {
+  const a = (p.cam === undefined ? (m.view || 14) : p.cam) * RAD, b = (m.tilt === undefined ? 9 : m.tilt) * RAD;
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), dx = m.dx || 0;
+  return {
+    pt: (q) => { const u = q[0] * ca - q[2] * sa, lie = q[0] * sa * sa * sa + q[2] * ca, v = q[0] * sa + q[2] * ca; return [u + dx, -q[1] * cb + lie * sb, v + q[1] * 0.02]; },
+    toward: (d) => (d[0] * sa + d[2] * ca) * cb + d[1] * sb,
+  };
+}
+const n1 = (x) => Math.round(x * 10) / 10;
+const pathOf = (pts) => 'M' + pts.map((q) => n1(q[0]) + ' ' + n1(q[1])).join('L');
+function figure(m, p, ghost) {
+  const J = solve(p), cam = camera(m, p), P = (j) => cam.pt(typeof j === 'string' ? J[j] : j);
+  const items = [], halo = 'var(--stage)', on = new Set(ghost ? [] : (p.on || m.on || []));
+  const stroke = (pts, w, c, x) => `<path d="${pathOf(pts)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${x || ''}/>`;
+  const limb = (S, kind) => {
+    const far = m.far === S, c = far ? 'var(--fig-far)' : 'var(--fig)';
+    const names = kind === 'leg' ? ['hip', 'knee', 'ank', 'toe'] : ['sh', 'elb', 'hand'];
+    const q = names.map((n) => P(n + S)), w = kind === 'leg' ? [13, 10.5, 7] : [9, 8];
+    let s = '';
+    for (let i = 0; i < w.length; i++) s += stroke([q[i], q[i + 1]], w[i] + 4, halo);
+    for (let i = 0; i < w.length; i++) s += stroke([q[i], q[i + 1]], w[i], c);
+    if (kind === 'arm') s += `<circle cx="${n1(q[2][0])}" cy="${n1(q[2][1])}" r="4.6" fill="${c}"/>`;
+    const lit = (a, b, w2) => { const A = P(a + S), Z = P(b + S), f = (k) => [A[0] + (Z[0] - A[0]) * k, A[1] + (Z[1] - A[1]) * k]; s += stroke([f(0.2), f(0.82)], w2, 'var(--work)'); };
+    if (kind === 'leg') { if (on.has('thigh' + S)) lit('hip', 'knee', 5.5); if (on.has('calf' + S)) lit('knee', 'ank', 4.5); if (on.has('foot' + S)) lit('ank', 'toe', 3); }
+    else if (on.has('arm' + S)) { lit('sh', 'elb', 4); }
+    const d = names.reduce((t, n) => t + P(n + S)[2], 0) / names.length;
+    items.push([d + ((p.zfix || m.zfix || {})[kind + S] || 0), s]);
+  };
+  limb('L', 'leg'); limb('R', 'leg'); limb('L', 'arm'); limb('R', 'arm');
+  { // torso
+    const wide = Math.abs(P('shR')[0] - P('shL')[0]) / 2, w = 17 - Math.min(5, wide * 0.5);
+    const mid = (a, b, k) => v3.add(v3.mul(a, 1 - k), v3.mul(b, k));
+    const wl = v3.add(J.waist, v3.mul(J.B.R, -LEN.hw)), wr = v3.add(J.waist, v3.mul(J.B.R, LEN.hw));
+    const pts = [P('hipL'), P(wl), P('shL'), P('shR'), P(wr), P('hipR')];
+    const d = pathOf(pts) + 'Z';
+    let s = `<path d="${d}" fill="${halo}" stroke="${halo}" stroke-width="${n1(w + 3.4)}" stroke-linejoin="round"/>`;
+    s += stroke([P('neck'), P(mid(J.neck, J.head, 0.5))], 7.5, 'var(--fig)');
+    s += `<path d="${d}" fill="var(--suit)" stroke="var(--suit)" stroke-width="${n1(w)}" stroke-linejoin="round"/>`;
+    const strip = (sg, off) => {
+      const a = v3.add(mid(J.hip, J.waist, 0.1), v3.mul(J.pn, sg * off)), b = v3.add(J.waist, v3.mul(v3.norm(v3.add(J.pn, J.cn)), sg * off)), c = v3.add(mid(J.waist, J.neck, 0.7), v3.mul(J.cn, sg * off));
+      return stroke([P(a), P(b), P(c)], 5, 'var(--work)');
+    };
+    if (on.has('abs')) s += strip(1, 5);
+    if (on.has('back')) s += strip(-1, 5);
+    if (on.has('sideL')) { const o = v3.mul(J.B.R, -8.5); s += stroke([P(v3.add(mid(J.hip, J.waist, 0.2), o)), P(v3.add(J.waist, o)), P(v3.add(mid(J.waist, J.neck, 0.6), o))], 5, 'var(--work)'); }
+    for (const S of ['L', 'R']) if (on.has('glute' + S)) { const q = P(v3.add(J['hip' + S], v3.mul(J.pn, -4))); s += `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="5" fill="var(--work)"/>`; }
+    items.push([P('waist')[2] + 0.01, s]);
+  }
+  { // head
+    const h = P('head'), bun = P(v3.add(J.head, v3.add(v3.mul(J.up, 8.5), v3.mul(J.face, -8.5)))), f = P(v3.add(J.head, v3.add(v3.mul(J.face, 4), v3.mul(J.up, -1.2))));
+    const t = cam.toward(J.face), side = J.B.R;
+    let s = `<circle cx="${n1(h[0])}" cy="${n1(h[1])}" r="${HEAD_R + 1.8}" fill="${halo}"/><circle cx="${n1(bun[0])}" cy="${n1(bun[1])}" r="5.6" fill="var(--hair)"/><circle cx="${n1(h[0])}" cy="${n1(h[1])}" r="${HEAD_R}" fill="var(--hair)"/>`;
+    if (t < -0.1) s += `<circle cx="${n1(bun[0])}" cy="${n1(bun[1])}" r="7" fill="${halo}" opacity=".55"/><circle cx="${n1(bun[0])}" cy="${n1(bun[1])}" r="5.6" fill="var(--hair)"/>`;
+    if (t > -0.35) {
+      s += `<circle cx="${n1(f[0])}" cy="${n1(f[1])}" r="8.4" fill="var(--face)"/>`;
+      for (const sg of [-1, 1]) {
+        const e = v3.norm(v3.add(J.face, v3.mul(side, sg * 0.44)));
+        if (cam.toward(e) > (m.eyesShut ? 0.3 : 0.12)) {
+          const q = P(v3.add(J.head, v3.add(v3.mul(e, 9.2), v3.mul(J.up, -0.4))));
+          s += m.eyesShut ? stroke([[q[0] - 1.8, q[1] - 0.2], [q[0], q[1] + 1.1], [q[0] + 1.8, q[1] - 0.2]], 1.2, 'var(--eye)') : `<circle cx="${n1(q[0])}" cy="${n1(q[1])}" r="1.35" fill="var(--eye)"/>`;
+        }
+      }
+    }
+    items.push([h[2] + 1.5 + ((p.zfix || m.zfix || {}).head || 0), s]);
+  }
+  for (const S of m.db || []) { // dumbbell: handle runs front to back through the hand
+    const h = J['hand' + S], a = P(v3.add(h, v3.mul(J.B.F, -8))), b = P(v3.add(h, v3.mul(J.B.F, 8))), far = m.far === S;
+    let g = stroke([a, b], 7.5, halo) + stroke([a, b], 4, 'var(--metal)');
+    for (const q of [a, b]) g += stroke([[q[0], q[1] - 3.6], [q[0], q[1] + 3.6]], 9.5, halo) + stroke([[q[0], q[1] - 3.6], [q[0], q[1] + 3.6]], 6.5, far ? 'var(--metal)' : 'var(--ball)');
+    items.push([P('hand' + S)[2] + 3 + (m.dbUp || 0), g]);
+  }
+  if (J.ball) { const b = P(J.ball); items.push([b[2] + ((m.zfix || {}).ball || 0), `<circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R + 1.6}" fill="${halo}"/><circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R}" fill="var(--ball)"/><path d="M${n1(b[0] - 6)} ${n1(b[1] - 3.5)}q2-4.4 6-5" fill="none" stroke="var(--shine)" stroke-width="2.2" stroke-linecap="round"/>`]); }
+  items.sort((a, b) => a[0] - b[0]);
+  return { svg: items.map((i) => i[1]).join(''), J, cam };
+}
+function floor(m, p) {
+  const cam = camera(m, p), P = cam.pt;
+  let s = `<rect x="-160" y="0" width="320" height="40" fill="var(--floor)"/>`;
+  const quad = (x0, x1, z0, z1, c) => `<path d="${pathOf([[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]].map((q) => P(q)))}Z" fill="${c}"/>`;
+  if (m.mat) s += quad(m.mat[0], m.mat[1], -30, 30, 'var(--mat)');
+  if (m.wall !== undefined) { const a = P([m.wall, 0, -26]), b = P([m.wall, 0, 26]); s = `<path d="M${n1(b[0])} ${n1(b[1])}V-210H160V${n1(b[1])}Z" fill="var(--wall)"/><path d="M${n1(b[0])} ${n1(b[1])}V-210" stroke="var(--fig-far)" stroke-width="2" fill="none"/>` + s; }
+  if (m.dots) {
+    const off = ((p.fl || 0) % m.dots + m.dots) % m.dots;
+    for (let x = -m.dots * 4; x <= m.dots * 4; x += m.dots) { const q = P([x - off + (m.dotX || 0), 0, m.dotZ || 0]); s += `<ellipse cx="${n1(q[0])}" cy="${n1(q[1])}" rx="${m.dotR || 9}" ry="${(m.dotR || 9) / 3.4}" fill="var(--dot)"/>`; }
+  }
+  return s;
+}
+function shade(m, J, cam) {
+  const pts = ['ankL', 'ankR', 'kneeL', 'kneeR', 'hip', 'neck'].map((j) => J[j]).filter((q) => q[1] < 40);
+  if (!pts.length) return '';
+  return '';
+}
+function guides(m, p, J, cam) {
+  let s = '';
+  for (const g of m.guide || []) {
+    const a = cam.pt(typeof g[0] === 'string' ? J[g[0]] : g[0]), b = cam.pt(typeof g[1] === 'string' ? J[g[1]] : g[1]), k = g[2] || 0.12;
+    const dx = b[0] - a[0], dy = b[1] - a[1], off = g[3] || 0, l = Math.hypot(dx, dy) || 1, ox = -dy / l * off, oy = dx / l * off;
+    s += `<path d="${pathOf([[a[0] - dx * k + ox, a[1] - dy * k + oy], [b[0] + dx * k + ox, b[1] + dy * k + oy]])}" fill="none" stroke="var(--guide)" stroke-width="2.2" stroke-dasharray="2 6" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+function trace(m) {
+  let s = '';
+  for (const t of m.trace || []) { // [joint, key index, start fraction, end fraction]
+    const k = m.keys[t[1]]; let t0 = 0; for (let i = 0; i < t[1]; i++) t0 += m.keys[i].hold + m.keys[i].move; t0 += k.hold;
+    const pts = []; for (let i = 0; i <= 14; i++) { const x = (t[2] || 0) + ((t[3] === undefined ? 1 : t[3]) - (t[2] || 0)) * i / 14; const q = poseAt(m, t0 + k.move * x * 0.9999); const J = solve(q.p); const c = camera(m, q.p).pt(J[t[0]]); pts.push([c[0] + (t[4] || 0), c[1] + (t[5] || 0)]); }
+    const a = pts[14]; let i = 13; while (i > 0 && Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]) < 5) i--;
+    const an = Math.atan2(a[1] - pts[i][1], a[0] - pts[i][0]), w = (r) => [a[0] - 8 * Math.cos(an + r), a[1] - 8 * Math.sin(an + r)];
+    s += `<path d="${pathOf(pts)}" fill="none" stroke="var(--guide)" stroke-width="2.4" stroke-dasharray="1 5.5" stroke-linecap="round"/><path d="${pathOf([w(0.5), a, w(-0.5)])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  const c0 = camera(m, m.keys[0].p).pt;
+  for (const r of m.arrows || []) { const a = c0(r[0]), b = c0(r[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), w = (q) => [b[0] - 7 * Math.cos(an + q), b[1] - 7 * Math.sin(an + q)]; s += `<path d="${pathOf([a, b])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round"/><path d="${pathOf([w(0.6), b, w(-0.6)])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
+  return s;
+}
+function draw(m, time) {
+  const q = poseAt(m, time), f = figure(m, q.p);
+  return { svg: floor(m, q.p) + (m.traceSvg === undefined ? (m.traceSvg = trace(m)) : m.traceSvg) + (m.under ? guides(m, q.p, f.J, f.cam) : '') + f.svg + (m.under ? '' : guides(m, q.p, f.J, f.cam)), cap: q.cap, key: q.i };
+}
+const TIGHT = '-100 -205 200 219', VIEW = '-145 -201 290 219', LOW = '-130 -108 260 126';
+const boxOf = (m) => m.box || (m.low ? LOW : VIEW);

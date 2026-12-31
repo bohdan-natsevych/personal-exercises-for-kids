@@ -1,0 +1,19 @@
+{
+  "name": "personal-exercises-for-kids",
+  "private": true,
+  "description": "A 12-week home strength and balance page with moving drawings",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/draw.js && node test/connect.mjs && node test/setup.js && firebase emulators:exec --config test/run/firebase.json --project demo-gym --only firestore,hosting \"node test/rules.js && node test/flow.js\""
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^16.0.1",
+    "jsdom": "^31.3.0"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "hosting": {
+    "site": "home-gym-59925",
+    "public": "site",
+    "rewrites": [{ "source": "/f/**", "destination": "/index.html" }],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" },
+          { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+          { "key": "Referrer-Policy", "value": "no-referrer" }
+        ]
+      }
+    ]
+  }
+}

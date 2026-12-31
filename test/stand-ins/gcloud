@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+// Stand-in for the Google Cloud tool: remembers what was made in the file $CLOUD
+const fs = require('fs'), a = process.argv.slice(2), C = process.env.CLOUD, c = JSON.parse(fs.readFileSync(C, 'utf8')), my = require('../../cloud/settings.json'), mail = my.account + '@' + my.project + '.iam.gserviceaccount.com';
+c.log.push('gcloud ' + a.join(' ')); const ok = () => { fs.writeFileSync(C, JSON.stringify(c)); console.log('{}'); process.exit(0); }, no = (t) => { fs.writeFileSync(C, JSON.stringify(c)); console.error('ERROR: (gcloud) ' + t); process.exit(1); };
+const words = a.filter((x) => !x.startsWith('--')).join(' ');
+if (words.startsWith('services enable') && c.noServices) no('FAILED_PRECONDITION: Billing must be enabled for activation of service(s)');
+if (/ describe /.test(words)) c.made.includes(words.replace(' describe ', ' ')) ? ok() : no('NOT_FOUND: Requested entity was not found.');
+if (/ create(-oidc)? /.test(words)) { let what = words.replace(/ create(-oidc)? /, ' '); if (/^iam service-accounts /.test(what)) what = 'iam service-accounts ' + mail; if (c.made.includes(what)) no('ALREADY_EXISTS'); c.made.push(what); ok(); }
+if (words.startsWith('projects add-iam-policy-binding') && c.slow-- > 0) no('INVALID_ARGUMENT: Service account does not exist.');
+ok();
