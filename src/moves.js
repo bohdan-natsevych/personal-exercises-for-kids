@@ -265,7 +265,7 @@ const STEPS = {
   leglifts: { lit: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2], say: ['To the front, lower slowly', 'To the side, seen from the front', 'To the back, seen from the side'] },
   squatjump: { say: ['Bend the knees, heels down', 'Jump up with a long body', 'Land with quiet feet', 'Hold, knees over toes'] },
   hopfreeze: { say: ['Bend a little', 'Hop to the next dot', 'Land on the same foot, knee soft', 'Freeze'] },
-  wallsit: { lit: [0, 1, 2, 3], say: ['Back flat on the wall, feet forward', 'Slide down until your thighs are level', 'Hold, knees over the heels', 'Push through the heels, slide up'] },
+  wallsit: { lit: [0, 1, 2, 3], say: ['Back flat on the wall, feet forward', 'Slide down, thighs level', 'Hold, knees over the heels', 'Push through the heels, slide up'] },
   arabesque: { lit: [0, 0, 1, 2], say: ['Stand tall, then lift the leg back', 'Hold, chest up, both knees straight', 'Lower slowly'] },
   halfturn: { lit: [0, 0, 1, 1, 2, 2, 0, 0, 1, 1, 2, 2], say: ['Standing foot flat, then rise', 'Stay high and turn half way round', 'Freeze, then lower the heel'] },
   throwcatch: { say: ['Stand still on one leg', 'Push the ball up softly, watch it', 'Catch it quietly'] },
