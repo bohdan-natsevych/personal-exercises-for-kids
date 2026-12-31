@@ -7,7 +7,10 @@ const preview = !!process.env.PREVIEW, wait = (ms) => new Promise((r) => setTime
 const HOW = 'The owner runs node cloud/connect.mjs in Google Cloud Shell, from a fresh copy of this repository, then re-runs this job.';
 let page; try { page = await pageSettings(); } catch (e) { console.log('::error title=Not published::' + e.message + '. ' + HOW); process.exit(1); }
 writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + (preview ? '{ preview: true };' : JSON.stringify(page) + ';') + '\n');
-if (preview) copyFileSync(new URL('pretend-online.js', import.meta.url), 'site/online.js');
+if (preview) {
+  copyFileSync(new URL('pretend-online.js', import.meta.url), 'site/online.js');
+  writeFileSync('site/phone.html', '<!DOCTYPE html><title>The preview as wide as a phone</title><iframe title="Phone" src="/f/pretendpretendpretend" width="390" height="844"></iframe>\n'); // for browsers that cannot be made this narrow
+}
 
 let rules = 'unknown';
 for (let i = 0; i < 5 && rules === 'unknown'; i++) { if (i) await wait(3000); rules = await rulesInUse(page.apiKey); }

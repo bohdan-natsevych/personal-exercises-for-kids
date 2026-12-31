@@ -51,7 +51,7 @@ function roundButtons(id, w, d) {
       if (!on) setMark(all + r, 'yes'); else if (mark(all + r)) setMark(all + r);
     }), text = el('span');
     b.innerHTML = CHECK; b.append(text); box.append(b);
-    onMarks(() => { const on = roundDone(w, d, id, r, store.marks), wait = test && !mark(testKey(w, id)); text.textContent = wait && !on ? 'First tap Passed or Not yet' : 'Round ' + r + ' done'; b.setAttribute('aria-pressed', on); b.disabled = locked(w, d) || (wait && !on); });
+    onMarks(() => { const on = roundDone(w, d, id, r, store.marks), wait = test && !mark(testKey(w, id)); text.textContent = wait && !on ? 'First tap Passed or Not yet' : 'Round ' + r + ' done'; b.setAttribute('aria-pressed', on); b.disabled = locked(w, d) || (wait && !on); b.classList.toggle('first', wait && !on); });
   }
   box.hidden = !list.length; box.classList.toggle('three', list.length > 2); return box;
 }
@@ -104,7 +104,7 @@ function dayView(d, w) {
   const ol = el('ol', 'moves'); d.list.forEach((id, i) => ol.append(card(id, i, w, d)));
   out.push(el('h3', 'part', test ? 'Test and exercises' : 'Exercises'), todo(roundsIn(w, d) === 1
     ? [['1 round', 'only the tests today'], ['Try each goal', 'then tap Passed or Not yet'], ['Rest 1 minute', 'after each test']] : test
-    ? [['Round 1: test', 'try each goal, then tap Passed or Not yet'], ['Rest 1 minute', 'after each test'], ['Round 2', 'the smaller numbers']]
+    ? [['Round 1: test', 'try each goal, then tap Passed or Not yet'], ['Rest 1 minute', 'after each test'], ['Round 2', 'with the smaller numbers']]
     : [['Do 1 to ' + n, 'then start again'], [d.rounds + ' rounds', 'in all'], ['Rest ' + rest + ' seconds', 'after each exercise']]), ol, sessionBox(w, d));
   return out;
 }
