@@ -17,7 +17,7 @@ function goalFor(id, week, marks) {
   for (let k = 0; k < i; k++) if (marks[testKey(TEST_WEEKS[k], id)] !== 'no') step++;
   return { text: e.t[step], mv: (e.tmv && e.tmv[step]) || e.mv || id, again: i > 0 && marks[testKey(TEST_WEEKS[i - 1], id)] === 'no' };
 }
-const testsOf = (d) => (d.list || []).filter((id) => !(d.skip || []).includes(id));
+const isTest = (w) => TEST_WEEKS.includes(w), testsOf = (d) => d.list || []; // in a test week every exercise of the day has a test
 const allTests = () => DAYS.flatMap(testsOf);
 
 /* Stars. Nothing is counted up and saved: what she earned comes from the confirmed sessions, what is paid from the payments. */
@@ -25,19 +25,22 @@ const HOME = DAYS.filter((d) => d.kind === 'home'), sid = (w, d) => w + '-' + d.
 /* Rounds. Each one has its own mark: the name of the exercise with the number of the round behind it. In a test week round 1 is the test, so its mark is the answer to the test.
    A mark without a number means all rounds. The page saved only that one before every round had its own button, so it always counts. */
 const tickKey = (w, d, id) => 'tick-' + sid(w, d) + '-' + id;
-const roundsIn = (w, d) => (d.single || []).includes(w) ? 1 : TEST_WEEKS.includes(w) ? 2 : d.rounds;
-const hasTest = (w, d, id) => TEST_WEEKS.includes(w) && testsOf(d).includes(id);
-const roundDone = (w, d, id, r, marks) => !!(r === 1 && hasTest(w, d, id) ? marks[testKey(w, id)] : marks[tickKey(w, d, id)] || marks[tickKey(w, d, id) + r]);
+const roundsIn = (w, d) => (d.single || []).includes(w) ? 1 : isTest(w) ? 2 : d.rounds;
+const oldKey = (w, d, id) => d.was && d.was[id] ? tickKey(w, d, d.was[id]) : ''; // the marks of the exercise that stood here before
+const roundDone = (w, d, id, r, marks) => {
+  const has = (k) => k && (marks[k] || marks[k + r]);
+  return !!(has(oldKey(w, d, id)) || (r === 1 && isTest(w) ? marks[testKey(w, id)] : has(tickKey(w, d, id))));
+};
 const moveDone = (w, d, id, marks) => Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1).every((r) => roundDone(w, d, id, r, marks));
 
 function sessionState(w, d, marks) { // open, back (sent back), wait (for a parent), ok (confirmed), rest (excused)
   const ok = marks['ok-' + sid(w, d)], done = marks['done-' + sid(w, d)];
   return ok === 'yes' ? 'ok' : ok === 'excused' ? 'rest' : done === 'waiting' ? 'wait' : done === 'back' ? 'back' : 'open';
 }
-const testsDone = (w, d, marks) => testsOf(d).every((id) => marks[testKey(w, id)]);
+const testsDone = (w, d, marks) => testsOf(d).every((id) => marks[testKey(w, id)] || (d.was && d.was[id])); // a session from before a swap has no answer for the new exercise. A newer one can't be sent without it
 function weekState(w, marks) {
   const st = HOME.map((d) => sessionState(w, d, marks)), n = (x) => st.filter((s) => s === x).length, settled = n('ok') + n('rest') === 3, bonus = settled && n('ok') > 0;
-  return { st, ok: n('ok'), wait: n('wait'), sent: n('ok') + n('rest') + n('wait'), settled, bonus, tests: bonus && TEST_WEEKS.includes(w) && HOME.every((d, i) => st[i] !== 'ok' || testsDone(w, d, marks)) };
+  return { st, ok: n('ok'), wait: n('wait'), sent: n('ok') + n('rest') + n('wait'), settled, bonus, tests: bonus && isTest(w) && HOME.every((d, i) => st[i] !== 'ok' || testsDone(w, d, marks)) };
 }
 function earnedItems(marks) { // each item is worth STARS: s = session, b = full week, t = every test
   const out = [];

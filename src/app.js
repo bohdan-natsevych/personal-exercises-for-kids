@@ -1,7 +1,6 @@
 let live = [], week = 0, day = -1, chosen = false; // live: what to refresh on the page when something saved changes
 const onMarks = (fn) => { live.push(fn); fn(); };
-const mark = (k) => store.marks[k], isTest = (w) => TEST_WEEKS.includes(w);
-const pairs = (list) => { const dl = el('dl'); for (const [t, d] of list) { const w = el('div'); w.append(el('dt', '', t), el('dd', '', d)); dl.append(w); } return dl; };
+const mark = (k) => store.marks[k];
 const more = (title, make) => { const d = el('details'); d.append(el('summary', '', title)); let done = false; d.addEventListener('toggle', () => { if (d.open && !done) { done = true; d.append(...make()); } }); return d; };
 const STAR = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5l-5.9 3.3 1.3-6.7L2.5 9.5l6.6-.8z" fill="var(--ball)" stroke="var(--ball)" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 
@@ -45,13 +44,15 @@ function testBox(id, w, d, one) {
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PAUSE = 800; // ms: a quick double tap on Done is one round
 function roundsRow(id, w, d, li) {
-  const box = el('div', 'rounds'), checks = el('div', 'checks'), say = el('p', 'big', 'All done!'), all = tickKey(w, d, id), test = hasTest(w, d, id), list = Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1), is = (r) => roundDone(w, d, id, r, store.marks);
+  const box = el('div', 'rounds'), checks = el('div', 'checks'), say = el('p', 'big', 'All done!'), all = tickKey(w, d, id), old = oldKey(w, d, id), test = isTest(w), list = Array.from({ length: roundsIn(w, d) }, (_, i) => i + 1), is = (r) => roundDone(w, d, id, r, store.marks);
   let last = 0;
   const takeOff = (r) => {
     if (locked(w, d) || !is(r)) return;
-    if (test && r === 1) return setMark(testKey(w, id));
-    if (mark(all)) { for (const x of list) if (x !== r && !(test && x === 1)) setMark(all + x, 'yes'); setMark(all); } // one mark for all rounds: keep the other ones
-    if (mark(all + r)) setMark(all + r);
+    const answer = test && r === 1; if (answer && mark(testKey(w, id))) setMark(testKey(w, id));
+    for (const k of [answer ? '' : all, old]) if (k) {
+      if (mark(k)) { for (const x of list) if (x !== r && !(k === all && test && x === 1)) setMark(k + x, 'yes'); setMark(k); } // one mark for all rounds: keep the other ones
+      if (mark(k + r)) setMark(k + r);
+    }
   };
   const spots = list.map((r) => { const b = push('check', undefined, () => takeOff(r)); b.innerHTML = CHECK; checks.append(b); return b; });
   const done = push('tick', 'Done', () => { const r = list.find((x) => !is(x)); if (locked(w, d) || !r || (test && r === 1) || Date.now() - last < PAUSE) return; last = Date.now(); setMark(all + r, 'yes'); });
@@ -67,11 +68,11 @@ function roundsRow(id, w, d, li) {
 
 /* one exercise card */
 function card(id, i, w, d) {
-  const e = EX[id], li = el('li', 'move'), body = el('div', 'body'), test = hasTest(w, d, id), one = roundsIn(w, d) === 1;
+  const e = EX[id], li = el('li', 'move'), body = el('div', 'body'), test = isTest(w), one = roundsIn(w, d) === 1;
   const top = el('div'), next = el('div', 'next'), dose = el('p', 'dose'), same = el('p', 'quiet', 'The same as before, until your next test.'), words = el('div'), rounds = roundsRow(id, w, d, li);
   let shown = '', extra = '';
   body.append(el('h4', '', (i + 1) + '. ' + e.name));
-  if (test) { words.append(el('p', 'label', 'Round 2'), dose); next.append(words); body.append(testBox(id, w, d, one)); if (!one) body.append(next); } else { body.append(dose, same); if (isTest(w)) body.append(el('p', 'quiet', 'No test for this one today.')); }
+  if (test) { words.append(el('p', 'label', 'Round 2'), dose); next.append(words); body.append(testBox(id, w, d, one)); if (!one) body.append(next); } else body.append(dose, same);
   onMarks(() => {
     const a = amountFor(id, w, store.marks), mv = test ? goalFor(id, w, store.marks).mv : a.mv, second = test && !one && a.mv !== mv ? a.mv : '';
     dose.textContent = a.text; same.hidden = test || !a.held || w < 4;
@@ -128,10 +129,12 @@ function testList(w) {
   }
   d0.append(el('summary', '', 'See all ' + allTests().length + ' tests'), box); return d0;
 }
-function weekLine(w) { // stars of this week
-  const p = el('p', 'lead'), all = (isTest(w) ? 5 : 4) * STARS;
-  onMarks(() => { const s = weekState(w, store.marks), got = (s.ok + s.bonus + s.tests) * STARS; p.textContent = (got ? got + ' of ' + all + ' stars this week. ' : all + ' stars this week. ') + STARS + ' for each session, ' + STARS + ' more for all three' + (isTest(w) ? ' and ' + STARS + ' more for doing every test, passed or not.' : '.'); });
-  return p;
+function weekStars(w) { // the stars of this week: how many of how many, a bar with one part for every STARS, and what gives them
+  const box = el('section', 'earned'), head = el('p', 'count'), star = el('span'), say = el('span'), bar = el('div', 'bar'), list = el('ul'), parts = Array.from({ length: isTest(w) ? 5 : 4 }, () => el('i')), all = parts.length * STARS;
+  star.innerHTML = STAR; head.append(star, say); bar.append(...parts); for (const [k, v] of Object.entries({ role: 'progressbar', 'aria-label': 'Stars this week', 'aria-valuemin': 0, 'aria-valuemax': all })) bar.setAttribute(k, v);
+  for (const what of ['each session', 'all three sessions'].concat(isTest(w) ? ['every test done'] : [])) { const li = el('li'); li.append(el('b', '', String(STARS)), ' ' + what); list.append(li); }
+  onMarks(() => { const s = weekState(w, store.marks), n = s.ok + s.bonus + s.tests, text = n * STARS + ' of ' + all + ' stars'; say.textContent = text + ' this week'; bar.setAttribute('aria-valuenow', n * STARS); bar.setAttribute('aria-valuetext', text); parts.forEach((i, k) => i.classList.toggle('on', k < n)); });
+  box.append(head, bar, list); return box;
 }
 
 const dayBox = el('div', 'day');
@@ -141,7 +144,7 @@ function showDay(i, user) {
   day = i; clearPlayers(); live = liveWeek.slice();
   dayBox.replaceChildren(...dayView(DAYS[i], week));
   dayButtons.forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
-  if (user) { const y = dayBox.offsetTop - 80; if (scrollY > y) scrollTo(0, y); }
+  if (user) { const y = dayBox.offsetTop - 90; if (scrollY > y) scrollTo(0, y); }
 }
 function bestDay(w) { // today's session if it is still to do, else the next one
   const t = (new Date().getDay() + 6) % 7, open = (i) => DAYS[i].kind === 'home' && ['open', 'back'].includes(sessionState(w, DAYS[i], store.marks));
@@ -150,8 +153,8 @@ function bestDay(w) { // today's session if it is still to do, else the next one
 }
 const DAY_WORD = { ok: 'Done', rest: 'Rest', wait: 'Sent', back: 'Back' };
 function go(w, d, user) {
-  week = w; live = []; dayBox.replaceChildren(); const test = isTest(w), out = [el('h2', '', 'Week ' + w), el('p', 'meta', '3 home sessions: Tuesday, Friday and Sunday'), weekLine(w)];
-  if (w === 1) { const p = el('section', 'panel'); p.append(el('h3', '', 'Before you start'), pairs(START), more('For parents', () => [pairs(PARENT)])); out.push(p); }
+  week = w; live = []; dayBox.replaceChildren(); const test = isTest(w), out = [el('h2', '', 'Week ' + w), el('p', 'meta', '3 home sessions: Tuesday, Friday and Sunday'), weekStars(w)];
+  if (w === 1) { const p = el('section', 'panel'); const ul = el('ul', 'points'); for (const [t, x] of START) { const li = el('li'); li.append(el('b', '', t)); if (x) li.append(x); ul.append(li); } p.append(el('h3', '', 'Before you start'), ul); out.push(p); }
   if (test) {
     const p = el('section', 'panel'), say = el('p', 'lead'); p.append(el('h3', '', w === 1 ? 'Start test this week' : 'Test this week'), say, testList(w)); out.push(p);
     onMarks(() => { const ids = allTests(), yes = ids.filter((id) => mark(testKey(w, id)) === 'yes').length, no = ids.filter((id) => mark(testKey(w, id)) === 'no').length; say.textContent = yes + no ? yes + ' passed, ' + no + ' not yet, ' + (ids.length - yes - no) + ' to do.' : 'You test each exercise once, on its own day. It is round 1 of that day.'; });
@@ -159,7 +162,7 @@ function go(w, d, user) {
   const nav = el('nav', 'days'); nav.setAttribute('aria-label', 'Days');
   dayButtons = DAYS.map((x, i) => {
     const b = push(x.kind, undefined, () => showDay(i, true)), s = el('span'); b.append(x.tab, s); nav.append(b);
-    onMarks(() => { const word = x.kind === 'club' ? 'Club' : x.kind === 'off' ? 'Off' : DAY_WORD[sessionState(w, x, store.marks)] || (test ? 'Test' : 'Home'); s.textContent = word; b.classList.toggle('ok', word === 'Done'); b.setAttribute('aria-label', x.name + ': ' + (x.kind === 'club' ? 'club day' : x.kind === 'off' ? 'day off' : 'home session, ' + word)); });
+    onMarks(() => { const word = x.kind === 'club' ? 'Club' : x.kind === 'off' ? 'Off' : DAY_WORD[sessionState(w, x, store.marks)] || (test ? 'Test' : 'Home'); const ok = word === 'Done'; if (ok) s.innerHTML = CHECK; else s.textContent = word; b.classList.toggle('ok', ok); b.setAttribute('aria-label', x.name + ': ' + (x.kind === 'club' ? 'club day' : x.kind === 'off' ? 'day off' : 'home session, ' + word)); });
     return b;
   });
   main.replaceChildren(...out, nav, dayBox); liveWeek = live;

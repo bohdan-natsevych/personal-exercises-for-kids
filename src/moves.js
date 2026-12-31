@@ -214,6 +214,14 @@ M.stand = Object.assign({}, M.eyes, { eyesShut: false });
   M.onerisedb = Object.assign({}, M.onerise, { keys: k, db: ['R'], dbUp: 12, traceSvg: undefined });
 }
 
+/* ---------- back on the wall: she looks to the left, so her right side is the far one ---------- */
+{
+  const arm = { u: -92, l: -88, ab: 7, ab2: 4 }, foot = (z) => ({ at: [-42, 6, z], f: -13.5, fp: 0, pole: [1, 0, 0] });
+  const st = w(up, { yaw: 180, hip: [0, 76, 0], lL: foot(6.5), lR: foot(-6.5), aL: arm, aR: arm });
+  const sit = w(st, { hip: [0, 47, 0] });
+  M.wallsit = { view: -18, tilt: 9, far: 'R', dx: 12, wall: 3, on: ['thighL', 'thighR'], keys: [K(st, 1.1, 1.4), K(sit, 3.2, 1.3)], arrows: [[[-30, 118, 0], [-30, 96, 0]]] };
+}
+
 /* ---------- harder steps ---------- */
 {
   const a = { hip: [-8, 10, 0], tp: 180, tc: 180, hd: 176, lL: { t: 0, s: 0, fp: 1 }, lR: { t: 0, s: 0, fp: 1 }, aL: { u: 180, l: 180, ab: 5 }, aR: { u: 180, l: 180, ab: 5 } };
@@ -257,6 +265,7 @@ const STEPS = {
   leglifts: { lit: [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2], say: ['To the front, lower slowly', 'To the side, seen from the front', 'To the back, seen from the side'] },
   squatjump: { say: ['Bend the knees, heels down', 'Jump up with a long body', 'Land with quiet feet', 'Hold, knees over toes'] },
   hopfreeze: { say: ['Bend a little', 'Hop to the next dot', 'Land on the same foot, knee soft', 'Freeze'] },
+  wallsit: { lit: [0, 1, 2, 3], say: ['Back flat on the wall, feet forward', 'Slide down until your thighs are level', 'Hold, knees over the heels', 'Push through the heels, slide up'] },
   arabesque: { lit: [0, 0, 1, 2], say: ['Stand tall, then lift the leg back', 'Hold, chest up, both knees straight', 'Lower slowly'] },
   halfturn: { lit: [0, 0, 1, 1, 2, 2, 0, 0, 1, 1, 2, 2], say: ['Standing foot flat, then rise', 'Stay high and turn half way round', 'Freeze, then lower the heel'] },
   throwcatch: { say: ['Stand still on one leg', 'Push the ball up softly, watch it', 'Catch it quietly'] },

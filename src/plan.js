@@ -34,6 +34,8 @@ const EX = {
     how: 'Do 5 jumps. Count the landings that are quiet and still.', cue: 'Jump on the gym mat. Land without a sound.', miss: 'Knees fall inward, or the legs land straight.', why: 'Power for jumps, and soft landings.', note: 'It stays at 5 a round. A Canadian guide for children sets 10 as the limit for one jump exercise.' },
   hopfreeze: { name: 'Hop and freeze', b: [A([3, 3, 4], '5 each leg, freeze # seconds'), A([4, 4, 5], '5 each leg, freeze # seconds'), A([5, 5, 5], '5 bigger hops each leg, freeze # seconds')], easy: A([2, 2, 2], '5 each leg, freeze # seconds'), t: ['3 of 5 each leg, still for 3 seconds', '4 of 5 each leg, still for 3 seconds', '5 of 5 each leg, still for 3 seconds', '5 of 5 each leg, still for 5 seconds'],
     how: 'Do 5 on each leg. Count the ones that stay still.', cue: 'Land on the same foot with a soft knee.', miss: 'Extra little hops. Then make the hop shorter.', why: 'Stopping still on one leg, the way a jump ends.' },
+  wallsit: { name: 'Wall sit', b: [A([25, 28, 30], '# seconds'), A([35, 38, 40], '# seconds'), A([45, 50, 55], '# seconds')], easy: A([15, 15, 15], '# seconds'), t: ['35 seconds', '45 seconds', '60 seconds', '75 seconds'],
+    how: 'Stop when your back leaves the wall, your hips rise or a hand pushes on a leg.', cue: 'Thighs level, knees over the heels. Keep breathing.', miss: 'Hands pushing on the thighs.', why: 'Thigh strength for jumps and soft landings.', src: 'Children aged 9 to 11 averaged about 33 seconds in a study. The goals here are estimates.' },
   arabesque: { name: 'Low arabesque', b: [A([15, 15, 18], '# seconds each leg'), A([18, 20, 22], '# seconds each leg'), A([22, 25, 25], '# seconds each leg')], easy: A([10, 10, 10], '# seconds each leg'), t: ['20 seconds each leg', '30 seconds each leg', '40 seconds each leg', '45 seconds each leg'],
     how: 'Stop when your chest drops or a knee bends.', cue: 'Lift the leg only as high as your chest can stay up.', miss: 'The hip opens to get the leg higher.', why: 'The back and bottom muscles that hold a leg behind you.' },
   halfturn: { name: 'Half turn on toes', b: [A([2, 2, 2], '5 each leg, freeze # seconds'), A([3, 3, 3], '5 each leg, freeze # seconds'), A([3, 3, 3], '5 each leg, freeze # seconds on toes')], easy: A([1, 1, 1], '3 each leg, freeze # second'), t: ['2 of 5 each leg end still', '3 of 5 each leg end still', '4 of 5 each leg end still', '5 of 5 each leg end still'],
@@ -49,7 +51,8 @@ const EX = {
 };
 const WARM = { jog: 'Easy jog on the spot', armcircles: 'Arm circles', swings: 'Leg swings', catcow: 'Cat and cow', easysquat: 'Easy squats', smalljumps: 'Small jumps', hipopen: 'Hip openers', rocks: 'Rocking over the hands', rises: 'Slow rises' };
 const REST = [30, 25, 20]; // seconds between exercises, by block of weeks
-// kind: club, home or off. skip: tested on another day. mins: weeks that differ from 30 minutes. single: test weeks with the test round only.
+// kind: club, home or off. mins: weeks that differ from 30 minutes. single: test weeks with the test round only.
+// was: an exercise that took the place of an older one, after children had begun. What they marked for the old one counts for the new one.
 const DAYS = [
   { tab: 'Mon', name: 'Monday', kind: 'club' },
   { tab: 'Tue', name: 'Tuesday', kind: 'home', title: 'strong core', need: 'the mat', rounds: 3, mins: { 1: 25 },
@@ -57,9 +60,9 @@ const DAYS = [
     list: ['hollow', 'vups', 'arch', 'pushups', 'sideplank', 'taps', 'bridge', 'plank'] },
   { tab: 'Wed', name: 'Wednesday', kind: 'club' },
   { tab: 'Thu', name: 'Thursday', kind: 'club' },
-  { tab: 'Fri', name: 'Friday', kind: 'home', title: 'strong legs and feet', need: 'the gym mat and a wall', rounds: 2, mins: { 8: 25 }, single: [8, 12], db: true, skip: ['passetoe'],
+  { tab: 'Fri', name: 'Friday', kind: 'home', title: 'strong legs and feet', need: 'the gym mat and a wall', rounds: 2, mins: { 8: 25 }, single: [8, 12], db: true, was: { wallsit: 'passetoe' },
     warm: [['jog', '1 minute'], ['swings', '10 each leg'], ['easysquat', '8'], ['smalljumps', '10']],
-    list: ['passetoe', 'onerise', 'lunge', 'lean', 'leglifts', 'squatjump', 'hopfreeze'] },
+    list: ['onerise', 'lunge', 'lean', 'leglifts', 'squatjump', 'hopfreeze', 'wallsit'] },
   { tab: 'Sat', name: 'Saturday', kind: 'off' },
   { tab: 'Sun', name: 'Sunday', kind: 'home', title: 'steady balance', need: 'your ball, the mat and a wall', rounds: 3, mins: { 1: 25, 4: 25 },
     warm: [['jog', '1 minute'], ['armcircles', '10 each way'], ['hipopen', '5 each leg'], ['rises', '10 slow']],
@@ -69,15 +72,6 @@ const START = [
   ['You need', 'The mats, your ball, a wall and a timer.'],
   ['Warm up first', 'Every time. It is at the top of each home day.'],
   ['Good shape first', 'When you lose the shape in the drawing, stop that exercise.'],
-  ['Stop if it hurts', 'Tell a parent and your coach. Tired muscles are fine. Pain is not. Resting when you are sick or hurt never costs your week bonus.'],
-  ['Test weeks', 'Weeks 1, 4, 8 and 12. Try each goal and tap Passed or Not yet. Your next numbers change by themselves.'],
-  ['Stars', 'Tap Done after each round of an exercise, then I\'m done at the end. When a parent confirms it, you get 10 stars. All 3 sessions in a week give 10 more.']
-];
-const PARENT = [
-  ['Time', 'Three home sessions of about 30 minutes, warm-up included. With 9 hours at the club that makes 10 and a half hours a week.'],
-  ['Stars and money', 'Set a PIN under the "For parents" button at the top before your child starts. There you confirm sessions, excuse a missed one and tap Paid when you have paid. 10 stars are worth C$1 until you change it.'],
-  ['Private link', 'Open the same private link on every phone or tablet, and all of them show the same stars. Anyone who has the link can see and change them, so keep it in the family.'],
-  ['Missed a day', 'Leave it out. Do not add it to a club day or to Saturday.'],
-  ['Goals', 'Each goal says under "More" if it comes from a study or a program for gymnasts. The other goals are estimates, so show them to the coach.'],
-  ['Dumbbells', 'Optional, on Friday only, with an adult in the room. Start after 15 clean ones on each leg without weight, with about 0.5 to 1 kg each. It is right if 10 clean ones are possible.']
+  ['Stop if it hurts', 'Tell a parent and your coach. Tired muscles are fine. Pain is not.'],
+  ['Have fun!']
 ];
