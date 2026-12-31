@@ -53,7 +53,7 @@ function roundButtons(id, w, d) {
     b.innerHTML = CHECK; b.append(text); box.append(b);
     onMarks(() => { const on = roundDone(w, d, id, r, store.marks), wait = test && !mark(testKey(w, id)); text.textContent = wait && !on ? 'First tap Passed or Not yet' : 'Round ' + r + ' done'; b.setAttribute('aria-pressed', on); b.disabled = locked(w, d) || (wait && !on); b.classList.toggle('first', wait && !on); });
   }
-  box.hidden = !list.length; box.classList.toggle('three', list.length > 2); return box;
+  box.hidden = !list.length; box.classList.toggle('more', list.length > 1); return box;
 }
 
 /* one exercise card */
