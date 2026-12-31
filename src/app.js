@@ -104,7 +104,7 @@ function dayView(d, w) {
   const ol = el('ol', 'moves'); d.list.forEach((id, i) => ol.append(card(id, i, w, d)));
   out.push(el('h3', 'part', test ? 'Test and exercises' : 'Exercises'), todo(roundsIn(w, d) === 1
     ? [['1 round', 'only the tests today'], ['Try each goal', 'then tap Passed or Not yet'], ['Rest 1 minute', 'after each test']] : test
-    ? [['Round 1: test', 'try each goal, then tap Passed or Not yet'], ['Rest 1 minute', 'after each test'], ['Round 2', 'with the smaller numbers']]
+    ? [['Round 1: test', 'try each goal, tap Passed or Not yet'], ['Rest 1 minute', 'after each test'], ['Round 2', 'with the smaller numbers']]
     : [['Do 1 to ' + n, 'then start again'], [d.rounds + ' rounds', 'in all'], ['Rest ' + rest + ' seconds', 'after each exercise']]), ol, sessionBox(w, d));
   return out;
 }
