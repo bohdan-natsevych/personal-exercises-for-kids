@@ -80,9 +80,10 @@ function card(id, i, w, d) {
     if (second !== extra) { if (extra) { drop(next.lastChild); next.lastChild.remove(); } if (second) { const p = player(second, e.name + ', round 2', true); p.classList.add('small'); next.append(p); } next.classList.toggle('pic', !!second); extra = second; }
   });
   const tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
+  if (e.start) body.append(tip('Start:', e.start));
   body.append(tip('Do it right:', e.cue), tip('Watch out:', e.miss));
   if (e.db && d.db && !(test && one)) body.append(more('With a dumbbell (optional)', () => [el('p', '', e.db[1] + ' Start after 15 clean ones on each leg without it.'), player(e.db[0], e.name + ' with a dumbbell', true)].map((x) => { if (x.classList.contains('stage')) x.classList.add('small'); return x; })));
-  body.append(more('More', () => [el('p', '', 'Trains: ' + e.why)].concat(e.note ? [el('p', 'tip', e.note)] : [], test ? [el('p', 'tip', e.src ? 'The goal: ' + e.src : 'The goal is an estimate. Your coach may change it.')] : [])), rounds);
+  body.append(more('More', () => [el('p', '', 'Trains: ' + e.why)].concat(e.note ? [el('p', 'tip', e.note)] : [], test && e.src ? [el('p', 'tip', 'The goal: ' + e.src)] : [])), rounds);
   li.append(top, body); return li;
 }
 
