@@ -13,5 +13,13 @@ for (const key of shown) {
   if (runs.length > 1 && runs[0].i === runs.at(-1).i) runs[0].t += runs.pop().t;
   for (const r of runs) check(mv + ', lights up for only ' + r.t.toFixed(2) + ' s: ' + s.say[r.i], r.t >= 0.999);
 }
+// a start position on every card. A step whose drawing starts another way than the full version needs its own one
+for (const [id, e] of Object.entries(P.EX)) {
+  const first = (mv) => JSON.stringify(P.M[mv || e.mv || id].keys[0].p);
+  for (const [k, a] of [['the full version', e], ...e.b.map((x, i) => ['step ' + (i + 1), x]), ['the easier one', e.easy]]) {
+    const text = a.start || e.start || ''; check(id + ', ' + k + ': says how to start', text.length > 20 && text.length <= 140 && text.endsWith('.') && !/pass[eé]/i.test(text));
+    if (a !== e) check(id + ', ' + k + ': another drawing at the start, but the same words', first(a.mv) === first() || !!a.start);
+  }
+}
 check('steps without a drawing on the page: ' + Object.keys(P.STEPS).filter((id) => ![...shown].some((k) => k.startsWith(id + '|'))), Object.keys(P.STEPS).every((id) => [...shown].some((k) => k.startsWith(id + '|'))));
 console.log('step checks', n, 'failed', bad); process.exit(bad ? 1 : 0);

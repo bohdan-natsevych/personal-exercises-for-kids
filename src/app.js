@@ -68,20 +68,19 @@ function roundsRow(id, w, d, li) {
 
 /* one exercise card */
 function card(id, i, w, d) {
-  const e = EX[id], li = el('li', 'move'), body = el('div', 'body'), test = isTest(w), one = roundsIn(w, d) === 1;
-  const top = el('div'), next = el('div', 'next'), dose = el('p', 'dose'), same = el('p', 'quiet', 'The same as before, until your next test.'), words = el('div'), rounds = roundsRow(id, w, d, li);
+  const e = EX[id], li = el('li', 'move'), body = el('div', 'body'), test = isTest(w), one = roundsIn(w, d) === 1, tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
+  const top = el('div'), next = el('div', 'next'), dose = el('p', 'dose'), same = el('p', 'quiet', 'The same as before, until your next test.'), words = el('div'), start = el('span'), other = el('span'), otherTip = tip('Start:', other), rounds = roundsRow(id, w, d, li);
   let shown = '', extra = '';
   body.append(el('h4', '', (i + 1) + '. ' + e.name));
-  if (test) { words.append(el('p', 'label', 'Round 2'), dose); next.append(words); body.append(testBox(id, w, d, one)); if (!one) body.append(next); } else body.append(dose, same);
+  if (test) { words.append(el('p', 'label', 'Round 2'), dose, otherTip); next.append(words); body.append(testBox(id, w, d, one)); if (!one) body.append(next); } else body.append(dose, same);
   onMarks(() => {
     const a = amountFor(id, w, store.marks), mv = test ? goalFor(id, w, store.marks).mv : a.mv, second = test && !one && a.mv !== mv ? a.mv : '';
     dose.textContent = a.text; same.hidden = test || !a.held || w < 4;
+    start.textContent = !test && a.start || e.start; other.textContent = a.start || ''; otherTip.hidden = !a.start; // the test is always the full version, round 2 can start another way
     if (mv !== shown) { if (shown) drop(top.firstChild); top.replaceChildren(player(mv, e.name)); shown = mv; }
     if (second !== extra) { if (extra) { drop(next.lastChild); next.lastChild.remove(); } if (second) { const p = player(second, e.name + ', round 2', true); p.classList.add('small'); next.append(p); } next.classList.toggle('pic', !!second); extra = second; }
   });
-  const tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
-  if (e.start) body.append(tip('Start:', e.start));
-  body.append(tip('Do it right:', e.cue), tip('Watch out:', e.miss));
+  body.append(tip('Start:', start), tip('Do it right:', e.cue), tip('Watch out:', e.miss));
   if (e.db && d.db && !(test && one)) body.append(more('With a dumbbell (optional)', () => [el('p', '', e.db[1] + ' Start after 15 clean ones on each leg without it.'), player(e.db[0], e.name + ' with a dumbbell', true)].map((x) => { if (x.classList.contains('stage')) x.classList.add('small'); return x; })));
   body.append(more('More', () => [el('p', '', 'Trains: ' + e.why)].concat(e.note ? [el('p', 'tip', e.note)] : [], test && e.src ? [el('p', 'tip', 'The goal: ' + e.src)] : [])), rounds);
   li.append(top, body); return li;

@@ -1,6 +1,6 @@
 /* What to do in a week, worked out from the marks. A mark is 'yes', 'no' or nothing; nothing counts as on plan. */
 const testKey = (week, id) => 'test-' + week + '-' + id;
-const fill = (a, p) => ({ text: a.s.replaceAll('#', a.n[p]), n: a.n[p], mv: a.mv });
+const fill = (a, p) => ({ text: a.s.replaceAll('#', a.n[p]), n: a.n[p], mv: a.mv, start: a.start });
 function amountFor(id, week, marks) {
   const e = EX[id]; let step = 0, held = null, now = null;
   for (let b = 0; b < 3; b++) {
