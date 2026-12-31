@@ -1,12 +1,26 @@
-// Stand-in for the answers of Firebase on the internet, and no waiting between tries
-import { readFileSync } from 'node:fs';
+// Stand-in for Google on the internet, from the same file $CLOUD, and no waiting between tries
+import { readFileSync, writeFileSync } from 'node:fs';
 import { settings } from '../../cloud/rules.mjs';
-const cloud = () => JSON.parse(readFileSync(process.env.CLOUD, 'utf8')), real = globalThis.setTimeout;
+const real = globalThis.setTimeout, load = () => JSON.parse(readFileSync(process.env.CLOUD, 'utf8')), keep = (c) => writeFileSync(process.env.CLOUD, JSON.stringify(c));
 globalThis.setTimeout = (f, ms, ...x) => real(f, ms >= 1000 ? 5 : ms, ...x);
-globalThis.fetch = async (u) => {
-  const c = cloud(), r = c.rules || {}, say = (status, body) => ({ status, ok: status === 200, json: async () => body });
-  if (c.offline) throw new Error('no internet'); u = String(u);
-  if (u.endsWith('/__/firebase/init.json')) return c.settings === false ? say(404) : say(200, { projectId: settings.project, apiKey: 'KEY123', appId: '1:2:web:3' });
-  if (u.includes('/documents/rules/')) return say(r.mark && u.includes('/rules/' + r.mark + '?') ? 404 : 403);
-  return say(r.key && u.includes('/family/' + r.key + '/') ? 200 : 403);
+const parts = (rules) => ({ key: (/family\/(\w+)\/saved/.exec(rules) || [])[1], mark: (/match \/rules\/(\w+) /.exec(rules) || [])[1] });
+globalThis.fetch = async (u, o = {}) => {
+  const c = load(), say = (status, body = {}) => ({ status, ok: status === 200, json: async () => body }), url = new URL(String(u)), path = url.pathname, how = o.method || 'GET';
+  if (c.offline) throw new Error('no internet');
+  if (path === '/__/firebase/init.json') return c.settings === false ? say(404) : say(200, { projectId: settings.project, apiKey: 'KEY123', appId: '1:2:web:3' });
+  if (url.host === 'firebaserules.googleapis.com') {
+    if (o.headers.authorization !== 'Bearer owner-pass') return say(401, { error: { message: 'who are you' } });
+    c.log.push(how + ' ' + path); keep(c);
+    if (c.noRules) return say(403, { error: { message: 'The caller does not have permission' } });
+    if (path.endsWith('/releases/cloud.firestore') && how === 'GET') return say(200, { rulesetName: c.release });
+    if (path.endsWith('/releases/cloud.firestore') && how === 'PATCH') { c.release = JSON.parse(o.body).release.rulesetName; if (c.eats && c.release !== 'projects/p/rulesets/old') delete c.docs[c.eats]; keep(c); return say(200, {}); }
+    if (path.endsWith('/rulesets') && how === 'POST') { if (c.refuse) return say(400, { error: { message: 'Line 3: Unexpected' } }); const n = 'projects/p/rulesets/new' + Object.keys(c.rulesets).length; c.rulesets[n] = JSON.parse(o.body).source.files[0].content; keep(c); return say(200, { name: n }); }
+    const set = c.rulesets['projects/p/rulesets/' + path.split('/').pop()]; return set ? say(200, { source: { files: [{ content: set }] } }) : say(404);
+  }
+  if (how !== 'GET') { c.log.push('WRITE ' + how + ' ' + path); keep(c); return say(200); } // nothing may ever get here
+  const now = parts(c.rulesets?.[c.release] || ''), works = !(c.broken && c.release !== 'projects/p/rulesets/old');
+  if (path.includes('/documents/rules/')) return say(now.mark && path.endsWith('/rules/' + now.mark) ? 404 : 403);
+  if (!c.open && !(works && now.key && path.includes('/family/' + now.key + '/'))) return say(403);
+  const names = Object.keys(c.docs).sort(), from = +(url.searchParams.get('pageToken') || 0), size = Math.min(+url.searchParams.get('pageSize'), 7);
+  return say(200, { documents: names.slice(from, from + size).map((n) => ({ name: 'x/saved/' + n, fields: c.docs[n] })), ...(from + size < names.length && { nextPageToken: String(from + size) }) });
 };
