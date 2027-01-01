@@ -4,7 +4,7 @@ const src = (f) => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8'), site
 fs.rmSync(site, { recursive: true, force: true });
 fs.mkdirSync(site);
 let page = src('template.html');
-for (const part of ['rig', 'moves', 'plan', 'logic', 'store', 'app', 'parent']) {
+for (const part of ['rig', 'moves', 'cards', 'plan', 'logic', 'store', 'app', 'browse', 'parent']) {
   const place = '/*' + part.toUpperCase() + '*/';
   if (!page.includes(place)) throw new Error('template.html has no place for ' + part + '.js');
   page = page.replace(place, () => src(part + '.js'));

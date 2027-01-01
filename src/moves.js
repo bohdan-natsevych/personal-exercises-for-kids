@@ -247,6 +247,11 @@ M.stand = Object.assign({}, M.eyes, { eyesShut: false });
 // say: 2 to 4 short steps that all stay on the page. lit: the step that lights up, for every key of the drawing: while she stays, then while she moves.
 // A step that lights up for less than a second only flashes, so quick parts share one step. tips: she holds one position or keeps walking, so the lines have no order: no numbers and no light.
 const STEPS = {
+  deadbug: { lit: [0, 0, 0, 1, 0, 0, 0, 1], say: ['Lower one arm and the other leg', 'Back to the middle, low back down'] },
+  birddog: { lit: [0, 0, 1, 2, 0, 0, 1, 2], say: ['Reach out one arm and the other leg', 'Hold, hips level', 'Back to hands and knees'] },
+  sidelift: { lit: [0, 0, 0, 1], say: ['Lift the top leg, toes forward', 'Lower slowly'] },
+  stand: { tips: true, say: ['Look at one spot', 'Hold still, small wobbles are fine'] },
+  passe: { lit: [0, 0, 1, 2], say: ['Slide the toes up to the knee', 'Hold, hips level', 'Slide the toes down slowly'] },
   hollow: { lit: [0, 0, 1, 2], say: ['Curl up, shoulders off the mat', 'Hold, low back on the mat', 'Roll down slowly'] },
   hollowlong: { lit: [0, 0, 1, 2], say: ['Curl up, then make your legs long', 'Hold, low back on the mat', 'Bend the knees, roll down'] },
   vups: { lit: [1, 0, 0, 1], say: ['Fold up, hands to the feet', 'Go down slowly, lie long'] },

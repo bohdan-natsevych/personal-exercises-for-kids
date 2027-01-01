@@ -7,7 +7,7 @@ setInterval(() => { if (unlocked && !isOpen()) { unlocked = 0; newPin = false; i
 function goParent() {
   const from = week || currentWeek(store.marks); week = 0; day = -1; live = []; clearPlayers();
   const box = el('div'); let shown = '';
-  main.replaceChildren(push('btn', 'Back to week ' + from, () => { unlocked = 0; newPin = false; go(from, -1, true); }), el('h2', 'gap', 'For parents'), box);
+  main.replaceChildren(push('btn', 'Back to week ' + from, () => { unlocked = 0; newPin = false; go(from, -1, true); }), el('h2', 'gap', 'For parents'), box, collectionPart());
   onMarks(() => { const g = gate(); if (g !== shown) { shown = g; live = live.slice(0, 1); box.replaceChildren(...PARTS[g]()); } });
   paintTop(); scrollTo(0, main.offsetTop);
 }
@@ -27,6 +27,7 @@ const PARTS = {
   },
   open: () => { parentWeek = parentWeek || currentWeek(store.marks); return [payPart(), waitPart(), weekPart(), ratePart()]; }
 };
+const collectionPart = () => panel('Exercises', el('p', 'lead', Object.keys(CARDS).length + ' exercises, grouped by what they train.'), form(push('btn', 'See all exercises', goCollection)));
 const panel = (title, ...parts) => { const p = el('section', 'panel'); p.append(el('h3', '', title), ...parts); return p; };
 function payPart() {
   const sum = el('p', 'sum'), what = el('p', 'lead'), pay = push('btn main', '', () => { const items = now; if (!items.length || !isOpen()) return; const stars = starsOf(items); save(payId(items), { at: new Date().toISOString(), items, stars, cents: centsOf(stars, store.rate) }); }), row = el('div', 'finish'), list = el('ul', 'rows'); let now = [];
