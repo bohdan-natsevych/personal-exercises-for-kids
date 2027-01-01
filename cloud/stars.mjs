@@ -7,11 +7,12 @@ const page = runInNewContext(['cards', 'first', 'plans', 'old', 'store'].map((f)
 const before = runInNewContext(src('../test/old/page.js') + ';({ earnedItems, toPay, starsOf })'); // the page as it was before there were plans
 const plain = (v) => 'stringValue' in v ? v.stringValue : 'integerValue' in v ? +v.integerValue : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'arrayValue' in v ? (v.arrayValue.values || []).map(plain) : 'mapValue' in v ? all(v.mapValue.fields) : null;
 const all = (fields) => Object.fromEntries(Object.entries(fields || {}).map(([k, v]) => [k, plain(v)])), docs = (entries) => Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, all(v)]));
-export function starsIn(entries, book = {}) { // all: every star so far. now: the stars on the page, without the paid ones
+const listed = (items) => Object.entries(items).filter(([, n]) => n).map(([k, n]) => k + ': ' + n).sort();
+export function starsIn(entries, book = {}) { // all: every star so far. now: the stars on the page, without the paid ones. list: what gave them
   page.take({ saved: docs(entries), book: docs(book) }); const sum = (f) => page.store.users.reduce((a, u) => a + page.starsOf(f(u.id)), 0);
-  return { all: sum(page.earnedBy), now: sum(page.leftFor) };
+  return { all: sum(page.earnedBy), now: sum(page.leftFor), list: listed(Object.assign({}, ...page.store.users.map((u) => page.earnedBy(u.id)))) };
 }
-export function starsBefore(entries) { // the same two numbers, counted by the page from before there were plans
+export function starsBefore(entries) { // the same, counted by the page from before there were plans
   const marks = {}, payments = []; for (const [name, d] of Object.entries(docs(entries))) { if (d.value) marks[name] = d.value; if (name.startsWith('paid-') && d.items) payments.push({ items: d.items }); }
-  return { all: before.starsOf(before.earnedItems(marks)), now: before.starsOf(before.toPay(marks, payments)) };
+  const items = before.earnedItems(marks); return { all: before.starsOf(items), now: before.starsOf(before.toPay(marks, payments)), list: listed(Object.fromEntries(items.map((i) => [i, before.starsOf([i])]))) };
 }

@@ -1,6 +1,6 @@
 // The owner's setup and the check before publishing, with stand-ins for the Google Cloud tool and for Google on the internet
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,13 +15,14 @@ for (const id of ['hollow', 'vups', 'arch', 'pushups', 'sideplank', 'taps', 'bri
 const oldRules = "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /family/" + KEY + '/saved/{id} {\n      allow read, write: if true;\n    }\n  }\n}\n';
 const online = (more) => ({ docs, rulesets: { [OLD]: oldRules }, release: OLD, made: [], log: [], slow: 0, ...more });
 function place(cloud) { const home = mkdtempSync(join(tmpdir(), 'home-')), file = join(home, 'cloud.json'); writeFileSync(file, JSON.stringify(cloud)); return { home, file, read: () => JSON.parse(readFileSync(file, 'utf8')), copies: () => readdirSync(home).filter((f) => f.startsWith('home-gymnastics-copy-')) }; }
-function go(at, script, { env = {}, cwd = top } = {}) {
+function go(at, script, { env = {}, cwd = top, args = [], from = top } = {}) {
   return new Promise((done) => {
-    const p = spawn(process.execPath, ['--import', pathToFileURL(join(here, 'stand-ins/internet.mjs')).href, join(top, 'cloud', script)], { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: join(here, 'stand-ins') + delimiter + process.env.PATH, HOME: at.home, USERPROFILE: at.home, CLOUD: at.file, ...env } });
+    const p = spawn(process.execPath, ['--import', pathToFileURL(join(here, 'stand-ins/internet.mjs')).href, join(from, 'cloud', script), ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: join(here, 'stand-ins') + delimiter + process.env.PATH, HOME: at.home, USERPROFILE: at.home, CLOUD: at.file, ...env } });
     let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => done({ out, code }));
   });
 }
 const trialOf = (c) => (/trial\/(\w+)\/book/.exec(c.rulesets[c.release]) || [])[1];
+const fetchStatus = (at, m) => new Promise((done) => { const p = spawn(process.execPath, ['--import', pathToFileURL(join(here, 'stand-ins/internet.mjs')).href, '-e', "fetch('https://firestore.googleapis.com/v1/projects/p/databases/(default)/documents/rules/" + m + "').then((r) => console.log(r.status))"], { env: { ...process.env, CLOUD: at.file } }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('close', () => done(+out)); });
 const sorted = (o) => Object.entries(o).sort();
 const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (c, re) => c.log.filter((l) => re.test(l)).length, safe = (c) => [did(c, /^WRITE/), JSON.stringify(c.docs) === JSON.stringify(docs)];
 
@@ -30,7 +31,7 @@ const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (
   eq('done, with the same private link', [r.code, r.out.includes('DONE'), r.out.includes('.web.app/f/' + KEY + '\n')], [0, true, true]);
   eq('says the stars before and after', [r.out.includes('Saved entries: 19 before, 19 after'), r.out.includes('Stars on the page: 10 before, 10 after')], [true, true]);
   const trial = trialOf(c); eq('new rules for the same private link, and another one for the test page', [/^[a-z0-9]{26}$/.test(trial), trial !== KEY, c.rulesets[c.release] === rulesFor(KEY, trial), r.out.includes('-editor.web.app/f/' + trial + '\n')], [true, true, true, true]);
-  eq('the two ways of counting stars are compared', r.out.includes('Counted by the page of today: 10. Counted by the new page with plans: 10. The same.'));
+  eq('the two ways of counting stars are compared', r.out.includes('Counted by the page of today: 10 stars, 10 in all. Counted by the new page with plans: 10 stars, 10 in all.'));
   eq('nothing saved was written or changed', safe(c), [0, true]);
   const [file] = at.copies(), copy = JSON.parse(readFileSync(join(at.home, file), 'utf8'));
   eq('the copy holds every entry and the old rules, for the owner only', [sorted(copy.entries), copy.rules, copy.rulesetName, statSync(join(at.home, file)).mode & 0o77], [sorted(docs), oldRules, OLD, 0]);
@@ -40,6 +41,15 @@ const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (
   eq('and only as the publisher of Hosting', c.log.filter((l) => /--role=/.test(l)).map((l) => /--role=(\S+)/.exec(l)[1]).filter((x, i, a) => a.indexOf(x) === i), ['roles/firebasehosting.admin', 'roles/iam.workloadIdentityUser']);
   eq('the private links are in no command', c.log.some((l) => l.includes(KEY) || l.includes(trial)), false);
   const release = c.release; r = await go(at, 'connect.mjs'); c = at.read(); eq('run again: nothing made twice, same rules, same links, same stars', [r.code, made(c).length, c.release === release, trialOf(c) === trial, did(c, /update-oidc/), safe(c), r.out.includes('10 before, 10 after')], [0, 3, true, true, 1, [0, true], true]);
+  // the page from before there were plans can still be published while these rules are in use, and there is a way back
+  const older = '790ca9ea998ab6627aee', get = (m) => fetchStatus(at, m); eq('the publish check of the older page still passes', [await get(older), await get(mark), await get('0'.repeat(20))], [404, 404, 403]);
+  r = await go(at, 'connect.mjs', { args: ['back'] }); c = at.read(); eq('the way back: the rules from before, nothing saved is touched', [r.code, r.out.includes('The older save rules are in use again'), c.release, safe(c)], [0, true, OLD, [0, true]]);
+  r = await go(at, 'connect.mjs', { args: ['back'] }); c = at.read(); eq('and forward again with the same word', [r.code, c.rulesets[c.release] === rulesFor(KEY, trial)], [0, true]);
+}
+{ const at = place(online()), r = await go(at, 'connect.mjs', { args: ['back'] }), c = at.read(); eq('no copy, no way back: changes nothing', [r.code, r.out.includes('There is no copy'), c.release, safe(c)], [1, true, OLD, [0, true]]); }
+{ // the two pages would not count the same: nothing is changed
+  const from = mkdtempSync(join(tmpdir(), 'page-')); for (const f of ['cloud', 'src', 'test/old']) cpSync(join(top, f), join(from, f), { recursive: true }); const rules = join(from, 'src/plans.js'), text = readFileSync(rules, 'utf8'), line = 'const dayStars = (g) => '; eq('a new page that counts one star less', text.split(line).length, 2); writeFileSync(rules, text.replace(line, line + '-1 + '));
+  const at = place(online()), r = await go(at, 'connect.mjs', { from }), c = at.read(); eq('another count: stops before anything is changed', [r.code, r.out.includes('does not count the same stars. Only today: s-1-tue: 10. Only with the new page: s-1-tue: 9.'), c.release, c.made, did(c, /^(WRITE|PATCH|POST)/)], [1, true, OLD, [], 0]);
 }
 { // the page with plans is live: what it saved is in the copy too, and counts
   const num = (v) => ({ integerValue: String(v) }), map = (fields) => ({ mapValue: { fields } }), book = { 'day-first-1-fri': { ok: { stringValue: 'yes' }, gave: map({ moves: num(7), full: num(3), days: { arrayValue: { values: [{ stringValue: 'fri' }] } } }) } }, versions = { 'first-1767225600000': { plan: { stringValue: 'first' } } };

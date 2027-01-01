@@ -3,9 +3,10 @@
 // 2. It puts the new save rules in use, for the same private link. The test page gets a link and a place of its own. If the stars did not open with them, it would put the old ones back.
 // 3. It lets this one GitHub repository publish the page, and nothing else. No password or key is stored on GitHub.
 // It never writes, changes or deletes a saved entry, and never makes a new private link for the stars. Safe to run again.
+// The way back: node cloud/connect.mjs back puts the save rules from before the last change in use again.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { address, opens, pageSettings, rulesFor, rulesInUse, saved, settings, testAddress } from './rules.mjs';
@@ -52,10 +53,22 @@ const everything = async () => Object.fromEntries(await Promise.all(PARTS.map(as
 let before; try { before = await everything(); } catch (e) { stop(e.message + '.'); }
 const count = size(before), stars = starsIn(before.saved, before.book), old = before.book ? stars : starsBefore(before.saved);
 if (!count) stop('Nothing is saved under the private link, but stars were expected.');
+if (process.argv[2] === 'back') { // the newest copy with other rules than the ones in use says what they were
+  const copies = readdirSync(homedir()).filter((f) => /^home-gymnastics-copy-.*\.json$/.test(f)).sort().reverse().map((f) => JSON.parse(readFileSync(join(homedir(), f), 'utf8'))), last = copies.find((c) => c.project === project && c.rules !== oldRules && c.rules.includes('/family/' + key + '/saved/'));
+  if (!last) stop('There is no copy with other save rules for this private link in this Cloud Shell.');
+  try { await use(last.rulesetName); } catch (e) { stop('Firebase says: ' + e.message); }
+  let back = false; for (let i = 0; i < 24 && !back; i++) { if (i) await wait(5000); back = (await rulesApi(RELEASE)).rulesetName === last.rulesetName && await opens('family/' + key + '/saved', apiKey) === 'yes' && await opens('family/' + madeUp() + '/saved', apiKey) === 'no'; }
+  if (!back) { await use(oldName); stop('The stars did not open with the older save rules, so the newer ones are back in use.'); }
+  say('\nDONE. The older save rules are in use again. Nothing that is saved was changed.\n'); process.exit(0);
+}
 const copy = join(homedir(), 'home-gymnastics-copy-' + new Date().toISOString().slice(0, 23).replace(/\D/g, '-') + '.json');
 writeFileSync(copy, JSON.stringify({ project, path: 'family/' + key + '/saved', entries: before.saved, book: before.book, versions: before.versions, rulesetName: oldName, rules: oldRules }, null, 1), { mode: 0o600, flag: 'wx' });
 const again = JSON.parse(readFileSync(copy, 'utf8')); if (size({ saved: again.entries, book: again.book || {}, versions: again.versions || {} }) !== count || again.rules !== oldRules) stop('The copy could not be written.');
 say('   Saved entries: ' + count + '. Stars on the page: ' + old.now + '.\n   The copy is in this Cloud Shell: ' + copy);
+if (!before.book) { // the page from before there were plans is live: both pages have to count the same stars for the same sessions
+  const gone = old.list.filter((x) => !stars.list.includes(x)), extra = stars.list.filter((x) => !old.list.includes(x)); say('   Counted by the page of today: ' + old.now + ' stars, ' + old.all + ' in all. Counted by the new page with plans: ' + stars.now + ' stars, ' + stars.all + ' in all.');
+  if (gone.length || extra.length || old.now !== stars.now) stop('The new page does not count the same stars. Only today: ' + (gone.join(', ') || 'nothing') + '. Only with the new page: ' + (extra.join(', ') || 'nothing') + '. Send Claude these lines.');
+}
 
 say('2. Putting the new save rules in use, for the same private link');
 state = 'No saved entry was changed or removed. The copy is in ' + copy + '.';
@@ -92,6 +105,5 @@ let after; try { after = await everything(); } catch (e) { stop(e.message + '.')
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b || {}).sort());
 const changed = PARTS.flatMap((part) => Object.keys(before[part]).filter((k) => !same(before[part][k], after[part][k]))), now = starsIn(after.saved, after.book);
 say('   Saved entries: ' + count + ' before, ' + size(after) + ' after\n   Stars on the page: ' + stars.now + ' before, ' + now.now + ' after');
-if (!before.book) { const today = starsBefore(after.saved), fits = today.all === now.all && today.now === now.now; say('   Counted by the page of today: ' + today.now + '. Counted by the new page with plans: ' + now.now + '. ' + (fits ? 'The same.' : 'NOT THE SAME, tell Claude before the new page goes live.')); }
 if (changed.length || now.all < stars.all) stop('These entries are not the same as in the copy: ' + (changed.join(', ') || 'none, but there are fewer stars') + '.\nIf nobody used the page in the last minutes, tell Claude before you do anything else.');
 say('\nDONE. GitHub can publish the page now. Your private link is the same as before:\n\n   ' + address + '/f/' + key + '\n\nThe test page, with stars of its own:\n\n   ' + testAddress + '/f/' + trial + '\n');

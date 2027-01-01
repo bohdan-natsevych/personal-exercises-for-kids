@@ -7,7 +7,7 @@ const leave = () => { unlocked = 0; newPin = false; home(); scrollTo(0, 0); }; /
 for (const what of ['pointerdown', 'keydown']) main.addEventListener(what, () => { if (isOpen()) unlocked = Date.now() + OPEN_FOR; });
 setInterval(() => { if (unlocked && !isOpen()) { unlocked = 0; newPin = false; if (place === 'parent' || place === 'edit') store.change(); } }, 5000);
 function goParent() {
-  if (user) { parentUser = user.id; if (plan) parentPlan = plan.id; } place = 'parent'; week = 0; day = ''; live = []; clearPlayers();
+  if (user) { parentUser = user.id; if (plan) parentPlan = plan.id; } parentWeek = 0; place = 'parent'; week = 0; day = ''; live = []; clearPlayers();
   const box = el('div'); let shown = '';
   main.replaceChildren(push('btn', 'Back', leave), el('h2', 'gap', 'For parents'), box, collectionPart());
   onMarks(() => { const g = gate(); if (g !== shown) { shown = g; live = live.slice(0, 1); box.replaceChildren(...PARTS[g]()); } });
