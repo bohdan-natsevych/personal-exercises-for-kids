@@ -85,7 +85,7 @@ function weekPart() {
 /* users and their plans */
 const textField = (value, name) => { const i = el('input', 'line'); i.type = 'text'; i.autocomplete = 'off'; i.maxLength = 40; i.value = value; i.setAttribute('aria-label', name); return i; };
 const typing = (box) => document.activeElement instanceof HTMLInputElement && box.contains(document.activeElement); // a change from another device must not take away what is being typed
-const plain = (o) => { const { id, ...rest } = o; return JSON.parse(JSON.stringify(rest)); }; // as it is saved: without its name and without anything empty
+const plain = (o) => { const { id, ...rest } = o; return copyOf(rest); }; // as it is saved: without its name and without anything empty
 const saveUser = (u, part) => save('user-' + u.id, { ...plain(u), at: u.at || (u.id === 'first' ? '' : new Date().toISOString()), ...part }), savePlan = (p, part) => save('plan-' + p.id, { ...plain(p), at: p.at || (p.id === 'first' ? '' : new Date().toISOString()), ...part });
 function naming(box, value, name, done) { const i = textField(value, name), f = form(i, submit('Save', true), push('btn slim', 'Cancel', () => { i.blur(); store.change(); })); f.addEventListener('submit', (e) => { e.preventDefault(); const t = i.value.trim(); if (t && isOpen()) { i.blur(); done(t); } }); box.replaceChildren(f); i.focus(); }
 function peoplePart() {

@@ -3,7 +3,7 @@
    saved: the entries from before there were plans. They are only read, see old.js.
    A tap without internet waits in the browser and is sent when the internet is back. */
 const store = { marks: {}, book: {}, cards: {}, users: [], plans: [], days: {}, payments: [], rate: OLD.rate, pin: null, mode: 'wait', online: null, waiting: false, failed: false, change() {} };
-const num = (x) => typeof x === 'number' && isFinite(x) && x >= 0, intIn = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x), DAY_ID = /^day-([a-z0-9]+)-(\d+)-(mon|tue|wed|thu|fri|sat|sun)$/;
+const copyOf = (x) => JSON.parse(JSON.stringify(x)), num = (x) => typeof x === 'number' && isFinite(x) && x >= 0, intIn = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x), DAY_ID = /^day-([a-z0-9]+)-(\d+)-(mon|tue|wed|thu|fri|sat|sun)$/;
 function okPlan(p) { // a plan that is not whole would break the page, so it is left out
   return typeof p.name === 'string' && typeof p.user === 'string' && intIn(p.weeks, 1, 52) && Array.isArray(p.tests) && p.tests.every((w) => intIn(w, 1, 52)) && isMap(p.week) && isMap(p.bonus) && isMap(p.days) && isMap(p.moves)
     && Object.values(p.moves).every((m) => isMap(m) && Array.isArray(m.n) && m.n.length > 0 && m.n.every(num) && (!m.test || Object.values(m.test).every(num)))
@@ -58,10 +58,10 @@ const canMark = () => store.mode === 'saved' || store.mode === 'offline';
 async function send(own, go) { // answers false when it was refused
   mine.push(own); store.failed = false; view(); store.change();
   const settle = (ok) => { mine = mine.filter((x) => x !== own); if (!ok) { store.failed = true; view(); store.change(); } return ok; };
-  return Promise.race([go().then(() => settle(true), () => settle(false)), new Promise((r) => setTimeout(() => r(true), 4000))]); // no answer yet: it waits for the internet, and the note at the top says so
+  return Promise.race([Promise.resolve().then(go).then(() => settle(true), () => settle(false)), new Promise((r) => setTimeout(() => r(true), 4000))]); // no answer yet: it waits for the internet, and the note at the top says so
 }
-const save = async (k, v) => canMark() && (!v || okDoc(k, v)) ? send({ k, v }, () => v ? store.online.set(k, v) : store.online.remove(k)) : false; // v is the whole document, or nothing to remove it
-const amend = async (k, part) => canMark() && okDoc(k, blend(store.book[k] || {}, part)) ? send({ k, part }, () => store.online.amend(k, part)) : false; // only what changes, so two devices can change the same document
+const save = async (k, doc) => { const v = doc && copyOf(doc); return canMark() && (!v || okDoc(k, v)) ? send({ k, v }, () => v ? store.online.set(k, v) : store.online.remove(k)) : false; }; // doc is the whole document, or nothing to remove it
+const amend = async (k, change) => { const part = copyOf(change); return canMark() && okDoc(k, blend(store.book[k] || {}, part)) ? send({ k, part }, () => store.online.amend(k, part)) : false; }; // only what changes, so two devices can change the same document
 function markDay(plan, w, d, part) { // the first mark of a day also saves what the day is, and what was marked on it before there were plans
   const k = 'day-' + plan.id + '-' + w + '-' + d, days = store.days[plan.id] || {}, rec = recOf(days, w, d), copy = touched(rec) && rec.copy ? {} : { copy: dayOf(plan, days, w, d) };
   return amend(k, store.book[k] ? { ...copy, ...part } : blend({ ...rec, ...copy }, part));

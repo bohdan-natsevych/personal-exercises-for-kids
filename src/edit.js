@@ -1,7 +1,7 @@
 /* The editor. It changes a copy of the plan, and only Save puts it on the page. What is not saved yet stays in this browser.
    Everything on a day counts from the week that is chosen at the top of the days, so a plan that has begun can change from any week on. */
 let draft = null; // plan: the copy, base: the plan as it was, undo: the copies before each change, week and day: what is shown, sub: an open part (numbers of an exercise, or the exercises to add)
-const copyOf = (x) => JSON.parse(JSON.stringify(x)), clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 function setFrom(steps, w, v) { // { 1: 30, 5: 25 } with 20 from week 3 on gives { 1: 30, 3: 20, 5: 25 }
   const all = { ...steps, [w]: v }, out = {}; let last; for (const k of Object.keys(all).map(Number).sort((a, b) => a - b)) if (all[k] !== last) { out[k] = all[k]; last = all[k]; } return out;
 }
