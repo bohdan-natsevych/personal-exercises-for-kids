@@ -1,10 +1,10 @@
 /* The parent area. The PIN only keeps a child from tapping here. */
 let unlocked = 0, newPin = false, parentUser = '', parentPlan = '', parentWeek = 0; // unlocked: until when, in ms. The others: what a parent looks at
-const OPEN_FOR = 180000, isOpen = () => unlocked > Date.now(), dateOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+const OPEN_FOR = 300000, isOpen = () => unlocked > Date.now(), dateOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
 const gate = () => !canMark() ? 'off' : !store.pin || (newPin && isOpen()) ? 'new' : isOpen() ? 'open' : 'ask';
 const leave = () => { unlocked = 0; newPin = false; home(); scrollTo(0, 0); }; // back to the plan, and the PIN is needed again
-main.addEventListener('pointerdown', () => { if (isOpen()) unlocked = Date.now() + OPEN_FOR; });
-setInterval(() => { if (unlocked && !isOpen()) { unlocked = 0; newPin = false; if (place === 'parent') store.change(); } }, 5000);
+for (const what of ['pointerdown', 'keydown']) main.addEventListener(what, () => { if (isOpen()) unlocked = Date.now() + OPEN_FOR; });
+setInterval(() => { if (unlocked && !isOpen()) { unlocked = 0; newPin = false; if (place === 'parent' || place === 'edit') store.change(); } }, 5000);
 function goParent() {
   if (user) { parentUser = user.id; if (plan) parentPlan = plan.id; } place = 'parent'; week = 0; day = ''; live = []; clearPlayers();
   const box = el('div'); let shown = '';
@@ -94,9 +94,9 @@ function peoplePart() {
     const userBox = (u) => {
       const out = el('section', 'user'), head = el('div', 'finish'), list = el('ul', 'rows');
       head.append(el('h4', '', u.name), push('btn slim', 'Rename', () => naming(head, u.name, 'Name of the user', (t) => saveUser(u, { name: t }))), ...(several() ? [sureButton('Remove', 'Remove ' + u.name + '?', () => saveUser(u, { gone: true }))] : []));
-      list.append(...plansOf(u.id).map((p) => { const row = parentRow(p.name, many(p.weeks, 'week') + ', ' + many(homeDays(p).length, 'day') + ' a week', push('btn slim', 'Rename', () => naming(row, p.name, 'Name of the plan', (t) => savePlan(p, { name: t }))), push('btn slim', 'Copy', () => naming(row, p.name + ' (copy)', 'Name of the copy', (t) => savePlan({ ...p, id: newId(), at: '' }, { name: t }))), ...(plansOf(u.id).length > 1 ? [sureButton('Remove', 'Remove it?', () => savePlan(p, { gone: true }))] : [])); return row; }));
+      list.append(...plansOf(u.id).map((p) => { const row = parentRow(p.name, many(p.weeks, 'week') + ', ' + many(homeDays(p).length, 'day') + ' a week', push('btn main slim', 'Change', () => { if (isOpen()) goEdit(p); }), push('btn slim', 'Copy', () => naming(row, p.name + ' (copy)', 'Name of the copy', (t) => savePlan({ ...p, id: newId(), at: '' }, { name: t }))), ...(plansOf(u.id).length > 1 ? [sureButton('Remove', 'Remove it?', () => savePlan(p, { gone: true }))] : [])); return row; }));
       if (!list.children.length) list.append(el('li', '', 'No plan yet.'));
-      const from = openPlans().filter((p) => p.user !== u.id); if (from.length) list.append(parentRow('Add a plan', 'A copy of one that another user has', options([['', 'Choose'], ...from.map((p) => [p.id, userOf(p.user).name + ': ' + p.name])], '', 'Plan to copy', (v) => { const p = store.plans.find((x) => x.id === v); if (p && isOpen()) savePlan({ ...p, id: newId(), at: '' }, { user: u.id }); })));
+      const from = openPlans().filter((p) => p.user !== u.id), fresh = push('btn slim', 'New plan', () => { if (isOpen()) goEdit(newPlan(u.id), true); }); list.append(parentRow('Another plan', from.length ? 'Empty, or a copy from another user' : 'Starts empty', fresh, ...(from.length ? [options([['', 'Copy from'], ...from.map((p) => [p.id, userOf(p.user).name + ': ' + p.name])], '', 'Plan to copy', (v) => { const p = store.plans.find((x) => x.id === v); if (p && isOpen()) savePlan({ ...p, id: newId(), at: '' }, { user: u.id }); })] : [])));
       out.append(head, list); return out;
     };
     const gone = [...store.users.filter((u) => u.gone).map((u) => [u.name, () => saveUser(u, { gone: false })]), ...store.plans.filter((p) => p.gone && people().some((u) => u.id === p.user)).map((p) => [userOf(p.user).name + ': ' + p.name, () => savePlan(p, { gone: false })])];

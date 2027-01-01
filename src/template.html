@@ -172,6 +172,31 @@ ul.steps li::before{content:"\2022"}
 .end{margin-top:30px;border-radius:20px;background:var(--stage);padding:18px}
 .end.yay{background:var(--ball);color:#3a2a00}
 .end.yay .btn{background:#0d3138;color:#fff;border-color:#0d3138}
+.field{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.field>.label{flex:1 0 100%}
+.stepper{display:inline-flex;gap:6px;align-items:center}
+.stepper button{width:48px;min-height:48px;border:2px solid var(--teal);border-radius:16px;background:var(--card);color:var(--teal);font-size:24px}
+.stepper input.pin{width:76px;min-height:48px;padding:0 4px;text-align:center}
+input.pin.slim{width:76px;min-height:46px;padding:0 4px;text-align:center}
+.chip{min-height:44px;min-width:44px}
+.chips.wrap-on{flex-wrap:wrap;margin:0;padding:0;overflow:visible}
+.days.still{position:static;background:transparent;margin:16px 0 0;padding:0 0 14px}
+.days.still .home{background:var(--card)}
+.plan-list{list-style:none;margin:12px 0 0;padding:0}
+.plan-list li{padding:12px 0;border-top:2px solid var(--floor);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.plan-list li>span:first-child{flex:1 1 220px}
+.plan-list b,.plan-list small{display:block}
+.plan-list small{font-size:16px;color:var(--soft)}
+.plan-list .acts{flex-wrap:wrap}
+.grid{margin-top:14px;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.cell{padding:10px;border-radius:16px;background:var(--card);display:grid;gap:4px;justify-items:start;align-content:start}
+.cell.test-week{box-shadow:inset 0 0 0 2px var(--ball)}
+.cell small{font-size:15px;line-height:1.25;color:var(--soft)}
+.thumb{max-width:200px;margin-top:12px;border-radius:16px;overflow:hidden}
+.savebar{position:sticky;bottom:0;z-index:6;margin:22px -16px 0;padding:12px 16px;background:var(--bg);border-top:2px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.user{margin-top:14px;padding-top:4px}
+.user h4,.payer h4{font-size:21px}
+.pick{display:flex;gap:10px;align-items:center;margin-top:12px}
 @media(max-width:619px){.stage.none{aspect-ratio:auto;min-height:76px}.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 8px}}
 @media(min-width:620px){.weeks{grid-template-columns:repeat(6,minmax(0,1fr))}.warm{grid-template-columns:repeat(4,minmax(0,1fr))}.days button{font-size:18px}.days span{font-size:15px}}
 @media(min-width:1000px){.weeks{grid-template-columns:repeat(12,minmax(0,1fr))}}
@@ -239,6 +264,7 @@ const watch = new IntersectionObserver((list) => { for (const e of list) e.targe
 const drop = (box) => { watch.unobserve(box); players = players.filter((P) => P.box !== box); };
 /*APP*/
 /*BROWSE*/
+/*EDIT*/
 /*PARENT*/
 }
 </script>
