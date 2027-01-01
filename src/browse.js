@@ -1,6 +1,6 @@
 /* The collection on the page: every exercise, by group, with search. */
 const drawingOf = (id, form) => { const c = cardOf(id), mv = (form && form.mv) || c.forms.full.mv || id; return M[mv] ? mv : ''; }; // empty: not drawn yet
-const range = (part) => { const [a, b] = [].concat(part.n), last = b === undefined ? a : b; return part.s.replaceAll('#', a === last ? String(a) : a + ' to ' + last); }; // from the first number to the last
+const range = (part) => { const [a, b] = [].concat(part.n), last = b === undefined ? a : b; return part.s.replace(/^Up to #/, '#').replaceAll('#', a === last ? String(a) : a + ' to ' + last); }; // from the first number to the last
 function browseCard(id, extra) { // extra: a button for the card, when exercises are added to a day
   const c = cardOf(id), li = el('li', 'move'), body = el('div', 'body'), mv = drawingOf(id), tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
   const f = c.forms, also = (k, t) => f[k] ? [tip(t, (f[k].name ? f[k].name + ': ' : '') + range({ s: f[k].s || f.full.s, n: f[k].n }))] : [], goals = c.test ? Object.values(c.test).map(range) : [];
