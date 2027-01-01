@@ -1,7 +1,8 @@
 /* The parent area. The PIN only keeps a child from tapping here. */
-let unlocked = 0, newPin = false, parentUser = '', parentPlan = '', parentWeek = 0; // unlocked: until when, in ms. The others: what a parent looks at
+let unlocked = 0, newPin = false, skipped = false, parentUser = '', parentPlan = '', parentWeek = 0; // unlocked: until when, in ms. The others: what a parent looks at
 const OPEN_FOR = 300000, isOpen = () => unlocked > Date.now(), dateOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
-const gate = () => !canMark() ? 'off' : !store.pin || (newPin && isOpen()) ? 'new' : isOpen() ? 'open' : 'ask';
+const testPage = () => !!(window.GYM_CONFIG && window.GYM_CONFIG.preview); // there the PIN can wait, nobody has to keep a child away from made-up stars
+const gate = () => !canMark() ? 'off' : (!store.pin && !(skipped && isOpen())) || (newPin && isOpen()) ? 'new' : isOpen() ? 'open' : 'ask';
 const leave = () => { unlocked = 0; newPin = false; home(); scrollTo(0, 0); }; // back to the plan, and the PIN is needed again
 for (const what of ['pointerdown', 'keydown']) main.addEventListener(what, () => { if (isOpen()) unlocked = Date.now() + OPEN_FOR; });
 setInterval(() => { if (unlocked && !isOpen()) { unlocked = 0; newPin = false; if (place === 'parent' || place === 'edit') store.change(); } }, 5000);
@@ -19,7 +20,7 @@ const PARTS = {
   new: () => {
     const i = pinField(), say = el('p', 'quiet'), f = form(i, submit('Save PIN')); say.setAttribute('role', 'status');
     f.addEventListener('submit', async (e) => { e.preventDefault(); const pin = i.value; if (!/^\d{4}$/.test(pin)) { say.textContent = 'Type 4 numbers.'; return; } const salt = Math.random().toString(36).slice(2, 12), hash = await pinHash(pin, salt); unlocked = Date.now() + OPEN_FOR; newPin = false; if (!await save('pin', { salt, hash })) say.textContent = 'Not saved. Try again.'; else store.change(); });
-    return [el('p', 'lead', 'Choose a PIN of 4 numbers. It only keeps a child from tapping here. It is not real security, so do not use the PIN of your phone or bank card.'), f, say];
+    return [el('p', 'lead', 'Choose a PIN of 4 numbers. It only keeps a child from tapping here. It is not real security, so do not use the PIN of your phone or bank card.'), f, say, ...(testPage() && !store.pin ? [form(push('btn', 'Skip it on this test page', () => { skipped = true; unlocked = Date.now() + OPEN_FOR; store.change(); }))] : [])];
   },
   ask: () => {
     const i = pinField(), say = el('p', 'quiet'), f = form(i, submit('Open')); i.classList.add('hide'); say.setAttribute('role', 'status');
