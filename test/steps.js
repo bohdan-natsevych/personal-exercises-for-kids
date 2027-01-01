@@ -1,6 +1,6 @@
 // The cards of the collection and the steps under the drawings: all words there and short, and no light that only flashes.
 const fs = require('fs'), path = require('path'), vm = require('vm'), src = (f) => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
-const P = vm.runInNewContext(src('rig.js') + src('moves.js') + src('cards.js') + src('plan.js') + ';({ M, STEPS, CARDS, GROUPS, EX, draw })'); let n = 0, bad = 0; const check = (what, ok) => { n++; if (!ok) { bad++; console.log('FAIL ' + what); } };
+const P = vm.runInNewContext(src('rig.js') + src('moves.js') + src('cards.js') + ';({ M, STEPS, CARDS, GROUPS, draw })'), EX = vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'old/page.js'), 'utf8') + ';EX'); let n = 0, bad = 0; const check = (what, ok) => { n++; if (!ok) { bad++; console.log('FAIL ' + what); } };
 const shown = new Set(), cards = Object.entries(P.CARDS), mvOf = (id, f) => f.mv || P.CARDS[id].forms.full.mv || id, todo = cards.filter(([id, c]) => !P.M[mvOf(id, c.forms.full)]).map(([id]) => id); // shown: every drawing that a card can show large, with the names of its exercises
 for (const [id, c] of cards) for (const f of [...Object.values(c.forms), ...Object.values(c.test || {})]) if (!todo.includes(id)) { check(id + ': a drawing that is not there: ' + f.mv, !!P.M[mvOf(id, f)]); shown.add(mvOf(id, f) + '|' + c.name); }
 for (const key of shown) {
@@ -27,5 +27,5 @@ for (const [id, c] of cards) {
   if (c.db) say(!!P.M[c.db[0]], 'no drawing with a dumbbell');
 }
 check('two cards with the same name', new Set(cards.map(([, c]) => c.name)).size === cards.length); check('a group without cards', Object.keys(P.GROUPS).every((g) => cards.some(([, c]) => c.group === g)));
-for (const [id, e] of Object.entries(P.EX)) { const c = P.CARDS[id]; check(id + ' is not the same in the collection as in the plan', !!c && ['name', 'start', 'how', 'cue', 'miss', 'why', 'src', 'note'].every((k) => c[k] === e[k]) && JSON.stringify(c.db) === JSON.stringify(e.db)); }
+for (const [id, e] of Object.entries(EX)) { const c = P.CARDS[id]; check(id + ' is not the same in the collection as it was before there were plans', !!c && ['name', 'start', 'how', 'cue', 'miss', 'why', 'src', 'note'].every((k) => c[k] === e[k]) && JSON.stringify(c.db) === JSON.stringify(e.db)); }
 console.log('step checks', n, 'failed', bad, '| cards', cards.length, 'still to draw', todo.length); process.exit(bad ? 1 : 0);

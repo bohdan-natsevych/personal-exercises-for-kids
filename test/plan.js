@@ -1,5 +1,4 @@
-// The plan as the page reads it, so the tests follow it when exercises change.
+// The first plan as the page reads it, so the tests follow it when exercises change.
 const fs = require('fs'), path = require('path'), vm = require('vm'), src = (f) => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8');
-const P = vm.runInNewContext(src('plan.js') + src('logic.js') + ';({ TEST_WEEKS, WEEKS, DAYS, HOME, EX, STARS, testsOf })');
-const list = (day) => P.DAYS.find((d) => d.tab === day).list.length;
-module.exports = { ...P, list, tests: P.TEST_WEEKS.length * P.HOME.flatMap(P.testsOf).length, all: (P.WEEKS * P.HOME.length + P.WEEKS + P.TEST_WEEKS.length) * P.STARS };
+const P = vm.runInNewContext('const store = { cards: {} };' + ['cards', 'first', 'plans'].map((f) => src(f + '.js')).join('\n') + ';({ CARDS, FIRST, everyWeek, homeDays, mostIn })'), plan = { id: 'first', ...P.FIRST };
+module.exports = { ...P, plan, WEEKS: plan.weeks, list: (d) => plan.days[d].items.length, all: P.everyWeek(plan).reduce((a, w) => a + P.mostIn(plan, {}, w).all, 0) };

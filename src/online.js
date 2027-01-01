@@ -1,15 +1,23 @@
 // The only part that uses Firebase: bundled to site/online.js by build.js
 import { initializeApp } from 'firebase/app';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, connectFirestoreEmulator } from 'firebase/firestore';
-// key: the long word in the private link. Everything of the family is under family/<key>/saved.
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, deleteField, connectFirestoreEmulator } from 'firebase/firestore';
+const part = (v) => { // only what changes: null takes a field away. An empty part would wipe what is there, so it is left out
+  const o = {}; for (const [k, x] of Object.entries(v)) { const y = x === null ? deleteField() : x && typeof x === 'object' && !Array.isArray(x) ? part(x) : x; if (y !== undefined) o[k] = y; }
+  return Object.keys(o).length ? o : undefined;
+};
+// key: the long word in the private link. Everything of the family is under family/<key>: book is what the page saves, saved is what an older version of the page saved. That part is only read.
 window.connectOnline = (config, key) => {
   const db = initializeFirestore(initializeApp(config), { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   if (config.emulator) connectFirestoreEmulator(db, '127.0.0.1', config.emulator);
-  const saved = collection(db, 'family', key, 'saved');
+  const at = (name) => collection(db, 'family', key, name), book = at('book');
   return {
-    // next(documents by name, seen by the server?, own taps still on the way?)
-    watch: (next, error) => onSnapshot(saved, { includeMetadataChanges: true }, (snap) => { const o = {}; for (const d of snap.docs) o[d.id] = d.data(); next(o, !snap.metadata.fromCache, snap.metadata.hasPendingWrites); }, error),
-    set: (id, value) => setDoc(doc(saved, id), value), // both settle only when the server has answered
-    remove: (id) => deleteDoc(doc(saved, id))
+    // next(both parts with their documents by name, seen by the server?, own taps still on the way?)
+    watch: (next, error) => {
+      const got = {}, tell = () => { const a = got.saved, b = got.book; if (a && b) next({ saved: a.docs, book: b.docs }, a.server && b.server, a.pending || b.pending); };
+      for (const name of ['saved', 'book']) onSnapshot(at(name), { includeMetadataChanges: true }, (snap) => { const o = {}; for (const d of snap.docs) o[d.id] = d.data(); got[name] = { docs: o, server: !snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites }; tell(); }, error);
+    },
+    set: (id, value) => setDoc(doc(book, id), value), // all three settle only when the server has answered
+    amend: (id, change) => setDoc(doc(book, id), part(change) || {}, { merge: true }),
+    remove: (id) => deleteDoc(doc(book, id))
   };
 };

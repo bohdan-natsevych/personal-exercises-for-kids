@@ -1,18 +1,19 @@
 /* The parent area. The PIN only keeps a child from tapping here. */
-let unlocked = 0, newPin = false, parentWeek = 0; // unlocked: until when, in ms
+let unlocked = 0, newPin = false, parentUser = '', parentPlan = '', parentWeek = 0; // unlocked: until when, in ms. The others: what a parent looks at
 const OPEN_FOR = 180000, isOpen = () => unlocked > Date.now(), dateOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
 const gate = () => !canMark() ? 'off' : !store.pin || (newPin && isOpen()) ? 'new' : isOpen() ? 'open' : 'ask';
+const leave = () => { unlocked = 0; newPin = false; home(); scrollTo(0, 0); }; // back to the plan, and the PIN is needed again
 main.addEventListener('pointerdown', () => { if (isOpen()) unlocked = Date.now() + OPEN_FOR; });
-setInterval(() => { if (unlocked && !isOpen()) { unlocked = 0; newPin = false; if (!week) store.change(); } }, 5000);
+setInterval(() => { if (unlocked && !isOpen()) { unlocked = 0; newPin = false; if (place === 'parent') store.change(); } }, 5000);
 function goParent() {
-  const from = week || currentWeek(store.marks); week = 0; day = -1; live = []; clearPlayers();
+  if (user) { parentUser = user.id; if (plan) parentPlan = plan.id; } place = 'parent'; week = 0; day = ''; live = []; clearPlayers();
   const box = el('div'); let shown = '';
-  main.replaceChildren(push('btn', 'Back to week ' + from, () => { unlocked = 0; newPin = false; go(from, -1, true); }), el('h2', 'gap', 'For parents'), box, collectionPart());
+  main.replaceChildren(push('btn', 'Back', leave), el('h2', 'gap', 'For parents'), box, collectionPart());
   onMarks(() => { const g = gate(); if (g !== shown) { shown = g; live = live.slice(0, 1); box.replaceChildren(...PARTS[g]()); } });
   paintTop(); scrollTo(0, main.offsetTop);
 }
 const pinField = () => { const i = el('input', 'pin'); i.id = 'pin-box'; i.type = 'text'; i.inputMode = 'numeric'; i.autocomplete = 'off'; i.maxLength = 4; i.setAttribute('aria-label', '4 numbers'); return i; };
-const form = (...parts) => { const f = el('form', 'finish'); f.append(...parts); return f; }, submit = (text) => { const b = el('button', 'btn main', text); b.type = 'submit'; return b; };
+const form = (...parts) => { const f = el('form', 'finish'); f.append(...parts); return f; }, submit = (text, slim) => { const b = el('button', 'btn main' + (slim ? ' slim' : ''), text); b.type = 'submit'; return b; };
 const PARTS = {
   off: () => [el('p', 'lead', SAVE_NOTE[store.mode])],
   new: () => {
@@ -23,42 +24,86 @@ const PARTS = {
   ask: () => {
     const i = pinField(), say = el('p', 'quiet'), f = form(i, submit('Open')); i.classList.add('hide'); say.setAttribute('role', 'status');
     f.addEventListener('submit', async (e) => { e.preventDefault(); const p = store.pin, ok = p && await pinHash(i.value, p.salt) === p.hash; i.value = ''; if (ok) { unlocked = Date.now() + OPEN_FOR; store.change(); } else say.textContent = 'That is not the PIN.'; });
-    return [el('p', 'lead', 'Type your PIN.'), f, say, el('p', 'quiet gap', 'Forgot it? Open your project on the Firebase website, then Firestore, and delete the entry named pin. After that you choose a new one here.')];
+    return [el('p', 'lead', 'Type your PIN.'), f, say, el('p', 'quiet gap', 'Forgot it? Open your project on the Firebase website, then Firestore, and delete every entry named pin. After that you choose a new one here.')];
   },
-  open: () => { parentWeek = parentWeek || currentWeek(store.marks); return [payPart(), waitPart(), weekPart(), ratePart()]; }
+  open: () => [waitPart(), payPart(), peoplePart(), weekPart(), ratePart()]
 };
-const collectionPart = () => panel('Exercises', el('p', 'lead', Object.keys(CARDS).length + ' exercises, grouped by what they train.'), form(push('btn', 'See all exercises', goCollection)));
 const panel = (title, ...parts) => { const p = el('section', 'panel'); p.append(el('h3', '', title), ...parts); return p; };
-function payPart() {
-  const sum = el('p', 'sum'), what = el('p', 'lead'), pay = push('btn main', '', () => { const items = now; if (!items.length || !isOpen()) return; const stars = starsOf(items); save(payId(items), { at: new Date().toISOString(), items, stars, cents: centsOf(stars, store.rate) }); }), row = el('div', 'finish'), list = el('ul', 'rows'); let now = [];
-  row.append(pay);
-  onMarks(() => {
-    now = toPay(store.marks, store.payments); const stars = starsOf(now), c = money(centsOf(stars, store.rate)), n = (x) => now.filter((i) => i[0] === x).length;
-    sum.textContent = c; what.textContent = now.length ? stars + ' stars: ' + n('s') + (n('s') === 1 ? ' session' : ' sessions') + (n('b') ? ', ' + n('b') + ' full ' + (n('b') === 1 ? 'week' : 'weeks') : '') + (n('t') ? ', ' + n('t') + ' test ' + (n('t') === 1 ? 'week' : 'weeks') : '') + '.' : 'Nothing to pay right now.';
-    pay.textContent = 'Paid ' + c; pay.hidden = !now.length;
-    list.replaceChildren(...store.payments.slice(0, 6).map((p) => { const li = el('li'); li.append(el('span', '', 'Paid ' + money(p.cents) + ' on ' + dateOf(p.at) + ' (' + p.stars + ' stars)'), push('btn slim', 'Undo', () => { if (isOpen()) save(p.id); })); return li; }));
-  });
-  return panel('To pay', sum, what, row, list);
-}
-const testLine = (w, d) => { if (!isTest(w)) return ''; const t = testsOf(d), y = t.filter((id) => mark(testKey(w, id)) === 'yes').length, n = t.filter((id) => mark(testKey(w, id)) === 'no').length; return ' Tests: ' + y + ' passed, ' + n + ' not yet.'; };
+const collectionPart = () => panel('Exercises', el('p', 'lead', Object.keys(CARDS).length + ' exercises, grouped by what they train.'), form(push('btn', 'See all exercises', goCollection)));
+const people = () => here(store.users), several = () => people().length > 1, planName = (p) => (several() ? userOf(p.user).name + ', ' : '') + (plansOf(p.user).length > 1 ? p.name + ', ' : ''); // in front of a day, when it could be from another user or plan
+const openPlans = () => people().flatMap((u) => plansOf(u.id)), testWords = (day, rec) => { const l = day.list.filter((m) => m.goal), t = (v) => l.filter((m) => marksOf(rec, m.id).t === v).length; return l.length ? ' Tests: ' + t('yes') + ' passed, ' + t('no') + ' not yet.' : ''; };
 const parentRow = (text, sub, ...buttons) => { const li = el('li'), t = el('span'); t.append(el('b', '', text), el('small', '', sub)); const r = el('span', 'acts'); r.append(...buttons); li.append(t, r); return li; };
+function options(list, now, name, change) { const s = el('select'); s.setAttribute('aria-label', name); for (const [v, t] of list) { const o = el('option', '', t); o.value = v; s.append(o); } s.value = now; s.addEventListener('change', () => change(s.value)); return s; }
+function sureButton(text, ask, run, cls) { // a second tap says yes
+  const box = el('span', 'acts'), start = push(cls || 'btn slim', text, () => { box.replaceChildren(el('b', '', ask), push('btn main slim', 'Yes', () => { box.replaceChildren(start); if (isOpen()) run(); }), push('btn slim', 'No', () => box.replaceChildren(start))); }); box.append(start); return box;
+}
+
+function payPart() {
+  const box = el('div');
+  onMarks(() => {
+    box.replaceChildren(...people().map((u) => {
+      const left = leftFor(u.id), names = Object.keys(left), stars = starsOf(left), c = money(centsOf(stars, store.rate)), n = (x) => names.filter((k) => k.split(':').pop().startsWith(x + '-')).length, out = el('div', 'payer'), row = el('div', 'finish'), list = el('ul', 'rows');
+      if (several()) out.append(el('h4', '', u.name));
+      out.append(el('p', 'sum', c), el('p', 'lead', stars ? many(stars, 'star') + ': ' + [[n('s'), 'session'], [n('b'), 'full week'], [n('t'), 'test week']].filter(([k]) => k).map(([k, t]) => many(k, t)).join(', ') + '.' : 'Nothing to pay right now.'));
+      if (stars) { row.append(push('btn main', 'Paid ' + c, () => { if (isOpen()) save(payId(left), { at: new Date().toISOString(), user: u.id, items: left, stars, cents: centsOf(stars, store.rate) }); })); out.append(row); }
+      list.append(...store.payments.filter((p) => p.user === u.id).slice(0, 6).map((p) => { const li = el('li'); li.append(el('span', '', 'Paid ' + money(p.cents) + ' on ' + dateOf(p.at) + ' (' + many(p.stars, 'star') + ')'), ...(p.old ? [] : [push('btn slim', 'Undo', () => { if (isOpen()) save(p.id); })])); return li; }));
+      out.append(list); return out;
+    }));
+  });
+  return panel('To pay', box);
+}
+function confirmDay(p, w, d) { const days = store.days[p.id] || {}, rec = recOf(days, w, d), day = dayOf(p, days, w, d); return markDay(p, w, d, { ok: 'yes', at: new Date().toISOString(), gave: giveFor(p, day, rec, w) }); }
+const mark = (p, w, d, part) => () => { if (isOpen()) markDay(p, w, d, part); };
 function waitPart() {
   const list = el('ul', 'rows'), none = el('p', 'lead', 'Nothing is waiting for you.');
   onMarks(() => {
-    const rows = []; for (let w = 1; w <= WEEKS; w++) for (const d of HOME) if (sessionState(w, d, store.marks) === 'wait') rows.push(parentRow('Week ' + w + ', ' + d.name, 'All ' + d.list.length + ' exercises done.' + testLine(w, d), push('btn main slim', 'Confirm', () => { if (isOpen()) setMark('ok-' + sid(w, d), 'yes'); }), push('btn slim', 'Send back', () => { if (isOpen()) setMark('done-' + sid(w, d), 'back'); })));
+    const rows = openPlans().flatMap((p) => waitingIn(p).map(([w, d]) => {
+      const days = store.days[p.id], rec = recOf(days, w, d), day = dayOf(p, days, w, d), missing = day.list.filter((m) => !moveDone(day, rec, m));
+      return parentRow(planName(p) + 'Week ' + w + ', ' + DAYS[d], (missing.length ? day.list.length - missing.length + ' of ' + many(day.list.length, 'exercise') + ' done. Not done: ' + missing.map((m) => cardOf(m.id).name).join(', ') + '.' : 'All ' + day.list.length + ' exercises done.') + testWords(day, rec) + ' ' + many(dayStars(giveOf(p, w, d)), 'star') + '.',
+        push('btn main slim', 'Confirm', () => { if (isOpen()) confirmDay(p, w, d); }), push('btn slim', 'Send back', mark(p, w, d, { sent: 'back' })));
+    }));
     list.replaceChildren(...rows); none.hidden = !!rows.length;
   });
   return panel('Waiting for you', none, list);
 }
 function weekPart() {
-  const head = el('div', 'finish'), name = el('p', 'big'), list = el('ul', 'rows'), step = (n) => () => { parentWeek = Math.min(WEEKS, Math.max(1, parentWeek + n)); paint(); }, back = push('btn slim', 'Earlier', step(-1)), next = push('btn slim', 'Later', step(1));
-  const WORD = { open: 'Not done yet', back: 'Sent back', wait: 'Waiting for you', ok: 'Confirmed', rest: 'Excused' };
+  const which = el('div', 'finish'), head = el('div', 'finish'), name = el('p', 'big'), list = el('ul', 'rows'), WORD = { open: 'Not done yet', back: 'Sent back', wait: 'Waiting for you', ok: 'Confirmed', rest: 'Excused' };
+  let p = null; const step = (n) => () => { parentWeek = Math.min(p.weeks, Math.max(1, parentWeek + n)); paint(); }, back = push('btn slim', 'Earlier', step(-1)), next = push('btn slim', 'Later', step(1));
   const paint = () => {
-    const w = parentWeek, paid = new Set(store.payments.flatMap((p) => p.items)); name.textContent = 'Week ' + w; back.disabled = w === 1; next.disabled = w === WEEKS;
-    list.replaceChildren(...HOME.map((d) => { const s = sessionState(w, d, store.marks), k = 'ok-' + sid(w, d); return parentRow(d.name, WORD[s] + (paid.has('s-' + sid(w, d)) ? ', paid' : '') + '.' + (s === 'ok' || s === 'wait' ? testLine(w, d) : ''), ...(s === 'ok' || s === 'rest' ? [push('btn slim', 'Undo', () => { if (isOpen()) setMark(k); })] : s === 'wait' ? [] : [push('btn slim', 'Excuse', () => { if (isOpen()) setMark(k, 'excused'); })])); }));
+    const all = openPlans(), was = parentPlan; p = all.find((x) => x.id === parentPlan) || all[0]; head.hidden = !p; which.hidden = all.length < 2; if (!p) { list.replaceChildren(); return; } parentPlan = p.id;
+    const days = store.days[p.id] || {}; if (was !== p.id || !parentWeek || parentWeek > p.weeks) parentWeek = currentWeek(p, days); const w = parentWeek, left = leftFor(p.user), earned = earnedIn(p, days), paid = (d) => { const k = (p.id === 'first' ? '' : p.id + ':') + 's-' + w + '-' + d; return earned[k] && !left[k]; };
+    which.replaceChildren(options(all.map((x) => [x.id, (several() ? userOf(x.user).name + ': ' : '') + x.name]), p.id, 'Plan', (v) => { parentPlan = v; parentWeek = 0; paint(); }));
+    name.textContent = 'Week ' + w; back.disabled = w === 1; next.disabled = w === p.weeks; const at = [...new Set([...homeDays(p, w), ...WEEK.filter((d) => touched(recOf(days, w, d)))])].sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b));
+    list.replaceChildren(...at.map((d) => { const rec = recOf(days, w, d), s = stateOf(rec); return parentRow(DAYS[d], WORD[s] + (s === 'ok' ? ', ' + many(dayStars(rec.gave), 'star') : '') + (paid(d) ? ', paid' : '') + '.' + (s === 'ok' || s === 'wait' ? testWords(dayOf(p, days, w, d), rec) : ''),
+      ...(s === 'ok' || s === 'rest' ? [push('btn slim', 'Undo', mark(p, w, d, { ok: null, gave: null, at: null }))] : s === 'wait' ? [] : [push('btn slim', 'Excuse', mark(p, w, d, { ok: 'excused' }))])); }));
   };
-  head.append(back, name, next); onMarks(paint);
-  return panel('Sessions by week', el('p', 'lead', 'Excuse a session she missed because she was sick, hurt or told to rest. It earns nothing, but the full week bonus stays possible.'), head, list);
+  head.append(back, name, next); onMarks(() => { paint(); });
+  return panel('Sessions by week', el('p', 'lead', 'Excuse a session that was missed because of sickness, a hurt or a rest the coach asked for. It earns nothing, but the full week bonus stays possible.'), which, head, list);
+}
+
+/* users and their plans */
+const textField = (value, name) => { const i = el('input', 'line'); i.type = 'text'; i.autocomplete = 'off'; i.maxLength = 40; i.value = value; i.setAttribute('aria-label', name); return i; };
+const typing = (box) => document.activeElement instanceof HTMLInputElement && box.contains(document.activeElement); // a change from another device must not take away what is being typed
+const plain = (o) => { const { id, ...rest } = o; return JSON.parse(JSON.stringify(rest)); }; // as it is saved: without its name and without anything empty
+const saveUser = (u, part) => save('user-' + u.id, { ...plain(u), at: u.at || (u.id === 'first' ? '' : new Date().toISOString()), ...part }), savePlan = (p, part) => save('plan-' + p.id, { ...plain(p), at: p.at || (p.id === 'first' ? '' : new Date().toISOString()), ...part });
+function naming(box, value, name, done) { const i = textField(value, name), f = form(i, submit('Save', true), push('btn slim', 'Cancel', () => { i.blur(); store.change(); })); f.addEventListener('submit', (e) => { e.preventDefault(); const t = i.value.trim(); if (t && isOpen()) { i.blur(); done(t); } }); box.replaceChildren(f); i.focus(); }
+function peoplePart() {
+  const box = el('div'), add = el('div', 'finish gap');
+  onMarks(() => {
+    if (typing(box) || typing(add)) return;
+    const userBox = (u) => {
+      const out = el('section', 'user'), head = el('div', 'finish'), list = el('ul', 'rows');
+      head.append(el('h4', '', u.name), push('btn slim', 'Rename', () => naming(head, u.name, 'Name of the user', (t) => saveUser(u, { name: t }))), ...(several() ? [sureButton('Remove', 'Remove ' + u.name + '?', () => saveUser(u, { gone: true }))] : []));
+      list.append(...plansOf(u.id).map((p) => { const row = parentRow(p.name, many(p.weeks, 'week') + ', ' + many(homeDays(p).length, 'day') + ' a week', push('btn slim', 'Rename', () => naming(row, p.name, 'Name of the plan', (t) => savePlan(p, { name: t }))), push('btn slim', 'Copy', () => naming(row, p.name + ' (copy)', 'Name of the copy', (t) => savePlan({ ...p, id: newId(), at: '' }, { name: t }))), ...(plansOf(u.id).length > 1 ? [sureButton('Remove', 'Remove it?', () => savePlan(p, { gone: true }))] : [])); return row; }));
+      if (!list.children.length) list.append(el('li', '', 'No plan yet.'));
+      const from = openPlans().filter((p) => p.user !== u.id); if (from.length) list.append(parentRow('Add a plan', 'A copy of one that another user has', options([['', 'Choose'], ...from.map((p) => [p.id, userOf(p.user).name + ': ' + p.name])], '', 'Plan to copy', (v) => { const p = store.plans.find((x) => x.id === v); if (p && isOpen()) savePlan({ ...p, id: newId(), at: '' }, { user: u.id }); })));
+      out.append(head, list); return out;
+    };
+    const gone = [...store.users.filter((u) => u.gone).map((u) => [u.name, () => saveUser(u, { gone: false })]), ...store.plans.filter((p) => p.gone && people().some((u) => u.id === p.user)).map((p) => [userOf(p.user).name + ': ' + p.name, () => savePlan(p, { gone: false })])];
+    box.replaceChildren(...people().map(userBox), ...(gone.length ? [more('Removed', () => { const ul = el('ul', 'rows'); ul.append(...gone.map(([t, run]) => parentRow(t, '', push('btn slim', 'Bring back', () => { if (isOpen()) run(); })))); return [ul]; })] : []));
+    add.replaceChildren(push('btn', 'Add a user', () => naming(add, '', 'Name of the new user', (t) => saveUser({ id: newId() }, { name: t }))));
+  });
+  return panel('Users and plans', box, add);
 }
 function ratePart() {
   const i = el('input', 'pin'), say = el('p', 'quiet'), lab = el('label', 'label', '10 stars are worth C$'), f = form(lab, i, submit('Save')); i.id = 'rate-box'; i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; lab.htmlFor = i.id; i.value = (store.rate / 100).toFixed(2); say.setAttribute('role', 'status');
@@ -66,4 +111,4 @@ function ratePart() {
   const row = el('div', 'finish gap'); row.append(push('btn', 'Change PIN', () => { newPin = true; store.change(); }), push('btn', 'Lock', () => { unlocked = 0; store.change(); }));
   return panel('Settings', f, say, row);
 }
-go(1, -1); openStore();
+openStore();

@@ -23,6 +23,23 @@ service cloud.firestore {
       allow read, delete: if true;
       allow create, update: if fits(id, request.resource.data);
     }
+    // What the page saves since it has plans: users, plans, days, own exercises and payments.
+    function short(x, most) { return x is string && x.size() <= most; }
+    function inBook(id, d) {
+      return (id.matches('user-[a-z0-9]{4,20}') && d.keys().hasOnly(['name', 'at', 'gone']) && short(d.name, 60))
+        || (id.matches('plan-[a-z0-9]{4,20}') && d.keys().hasOnly(['name', 'user', 'at', 'gone', 'weeks', 'tests', 'hold', 'week', 'bonus', 'days', 'moves'])
+          && short(d.name, 60) && short(d.user, 20) && d.weeks is int && d.weeks > 0 && d.weeks <= 52 && d.tests is list && d.days is map && d.moves is map && d.moves.size() <= 200)
+        || (id.matches('move-[a-z0-9]{4,20}') && d.keys().hasOnly(['name', 'at', 'gone', 'own', 'group', 'gear', 'pace', 'forms', 'test', 'start', 'how', 'cue', 'miss', 'why', 'note', 'video']) && short(d.name, 60) && d.forms is map)
+        || (id.matches('day-[a-z0-9]{4,20}-[1-9][0-9]?-(mon|tue|wed|thu|fri|sat|sun)') && d.keys().hasOnly(['moves', 'sent', 'ok', 'at', 'copy', 'gave'])
+          && d.get('moves', {}) is map && d.get('sent', 'back') in ['waiting', 'back'] && d.get('ok', 'yes') in ['yes', 'excused'])
+        || (id.matches('paid-[a-z0-9]{4,20}') && d.keys().hasOnly(['at', 'user', 'items', 'stars', 'cents']) && short(d.at, 40) && short(d.user, 20) && d.items is map && d.items.size() > 0 && d.items.size() <= 2000
+          && d.stars is int && d.stars >= 0 && d.stars <= 100000 && d.cents is int && d.cents >= 0 && d.cents <= 10000000)
+        || (id in ['rate', 'pin'] && fits(id, d));
+    }
+    match /family/__KEY__/book/{id} {
+      allow read, delete: if true;
+      allow create, update: if inBook(id, request.resource.data);
+    }
     // Always empty. Publishing asks for it to see whether these exact rules are the ones in use.
     match /rules/__MARK__ {
       allow get: if true;

@@ -36,6 +36,12 @@ h1{font-size:clamp(22px,7.2vw,44px);line-height:1.05}
 .stars svg{display:block;width:30px;height:30px;margin-right:8px}
 .score{display:flex;align-items:center;font:600 25px/1.15 Fredoka,Nunito,system-ui,sans-serif}
 .wait{margin-top:4px;font-weight:700}
+.who{margin-top:10px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;font-size:18px}
+.who button{min-height:44px;padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px}
+.choose{margin-top:16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.choose button{min-height:92px;padding:14px 20px;border:3px solid var(--teal);border-radius:20px;background:var(--card);text-align:left}
+.choose b{display:block;font:600 26px/1.15 Fredoka,Nunito,system-ui,sans-serif;color:var(--teal)}
+.choose span{font-weight:600;color:var(--soft)}
 .weeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
 .weeks button{min-height:62px;padding:6px 2px;border:2px solid currentColor;border-radius:16px;background:transparent;display:grid;place-content:center;justify-items:center;gap:3px}
 .weeks b{font:600 24px/1 Fredoka,Nunito,system-ui,sans-serif}
@@ -59,10 +65,12 @@ h2{font-size:34px;line-height:1.1}
 .btn.slim{min-height:46px;padding:0 16px;font-size:16px}
 .gap{margin-top:16px}
 .sum{margin-top:6px;font:600 44px/1.1 Fredoka,Nunito,system-ui,sans-serif}
-input.pin{width:130px;min-height:52px;padding:0 14px;border:2px solid var(--teal);border-radius:16px;background:var(--card);color:var(--ink);font:700 22px/1 Nunito,system-ui,sans-serif}
+input.pin,input.line,select{width:130px;min-height:52px;padding:0 14px;border:2px solid var(--teal);border-radius:16px;background:var(--card);color:var(--ink);font:700 22px/1 Nunito,system-ui,sans-serif}
+input.line{flex:1 1 200px;width:auto;max-width:420px;font-size:18px}
+select{width:auto;max-width:100%;font-size:17px}
 #pin-box{letter-spacing:.3em}
 .hide{-webkit-text-security:disc}
-input:focus-visible{outline:3px solid var(--work);outline-offset:2px}
+input:focus-visible,select:focus-visible{outline:3px solid var(--work);outline-offset:2px}
 .rows{list-style:none;margin:12px 0 0;padding:0}
 .rows li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--floor)}
 .rows li>span:first-child{flex:1 1 170px}
@@ -77,8 +85,8 @@ input:focus-visible{outline:3px solid var(--work);outline-offset:2px}
 .count{display:flex;align-items:center;gap:10px;font:600 clamp(22px,6vw,28px)/1.15 Fredoka,Nunito,system-ui,sans-serif}
 .count svg{display:block;width:36px;height:36px}
 .bar{display:flex;gap:5px;margin-top:12px}
-.bar i{flex:1;height:22px;border:2px solid var(--teal);border-radius:11px}
-.bar .on{background:var(--ball)}
+.bar i{flex:1 1 0;height:22px;border:2px solid var(--teal);border-radius:11px}
+.bar .on{background:linear-gradient(90deg,var(--ball) var(--full),transparent 0)}
 .earned ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 22px;font-weight:700}
 .earned b{color:var(--dose);font:600 20px/1 Fredoka,Nunito,system-ui,sans-serif}
 details{margin-top:12px}
@@ -140,6 +148,8 @@ ul.steps li::before{content:"\2022"}
 .two button{min-height:56px;border-radius:16px;border:2px solid var(--teal);background:var(--card);color:var(--teal);font-size:18px}
 .two .yes[aria-pressed=true]{background:var(--ball);border-color:var(--ball);color:#3a2a00}
 .two .no[aria-pressed=true]{background:var(--band);border-color:var(--band);color:var(--band-ink)}
+.got{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-weight:700;font-size:16px}
+.got input.pin{width:92px;min-height:48px}
 .next{margin-top:12px;display:grid;gap:10px;align-items:center}
 .next.pic{grid-template-columns:minmax(0,1fr) 130px}
 .next .stage{border-radius:14px;overflow:hidden}
@@ -162,7 +172,7 @@ ul.steps li::before{content:"\2022"}
 .end{margin-top:30px;border-radius:20px;background:var(--stage);padding:18px}
 .end.yay{background:var(--ball);color:#3a2a00}
 .end.yay .btn{background:#0d3138;color:#fff;border-color:#0d3138}
-@media(max-width:619px){.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 8px}}
+@media(max-width:619px){.stage.none{aspect-ratio:auto;min-height:76px}.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 8px}}
 @media(min-width:620px){.weeks{grid-template-columns:repeat(6,minmax(0,1fr))}.warm{grid-template-columns:repeat(4,minmax(0,1fr))}.days button{font-size:18px}.days span{font-size:15px}}
 @media(min-width:1000px){.weeks{grid-template-columns:repeat(12,minmax(0,1fr))}}
 </style>
@@ -170,6 +180,7 @@ ul.steps li::before{content:"\2022"}
 <body>
 <header><div class="wrap">
 <div class="top"><h1>Home gymnastics week</h1><button type="button" class="gear" id="parents" aria-label="For parents" title="For parents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.6L10.3 1.5L13.7 1.5L13.7 4.6L16.0 5.6L18.2 3.4L20.6 5.8L18.4 8.0L19.4 10.3L22.5 10.3L22.5 13.7L19.4 13.7L18.4 16.0L20.6 18.2L18.2 20.6L16.0 18.4L13.7 19.4L13.7 22.5L10.3 22.5L10.3 19.4L8.0 18.4L5.8 20.6L3.4 18.2L5.6 16.0L4.6 13.7L1.5 13.7L1.5 10.3L4.6 10.3L5.6 8.0L3.4 5.8L5.8 3.4L8.0 5.6zM12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg></button></div>
+<p class="who" id="who" hidden></p>
 <div class="stars" hidden><p class="score"><span id="star"></span><span id="score" role="status"></span></p><p class="wait" id="wait" hidden></p></div>
 <div class="weeks" id="weeks" role="group" aria-label="Pick your week"></div>
 <p class="save" id="save" role="status"></p>
@@ -182,10 +193,11 @@ ul.steps li::before{content:"\2022"}
 /*RIG*/
 /*MOVES*/
 /*CARDS*/
-/*PLAN*/
-/*LOGIC*/
+/*FIRST*/
+/*PLANS*/
+/*OLD*/
 /*STORE*/
-const main = document.getElementById('main'), weeksBox = document.getElementById('weeks'), scoreBox = document.getElementById('score'), saveBox = document.getElementById('save'), waitBox = document.getElementById('wait');
+const main = document.getElementById('main'), weeksBox = document.getElementById('weeks'), scoreBox = document.getElementById('score'), saveBox = document.getElementById('save'), waitBox = document.getElementById('wait'), whoBox = document.getElementById('who');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const push = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };

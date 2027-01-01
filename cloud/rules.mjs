@@ -8,7 +8,7 @@ export const mark = createHash('sha256').update(text).digest('hex').slice(0, 20)
 
 export function rulesFor(key) {
   if (!/^[a-z0-9]{20,40}$/.test(key)) throw new Error('No private word, so no rules');
-  return text.replace('__KEY__', key).replace('__MARK__', mark);
+  return text.replaceAll('__KEY__', key).replace('__MARK__', mark);
 }
 export const address = 'https://' + settings.site + '.web.app';
 
