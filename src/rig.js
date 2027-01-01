@@ -46,7 +46,8 @@ function solve(pose) {
     J.waist = v3.add(hip, v3.mul(dir(B, p.tp, 0, 1), LEN.pel));
     J.neck = v3.add(J.waist, v3.mul(dir(B, p.tc, 0, 1), LEN.ch));
     J.head = v3.add(J.neck, v3.mul(dir(B, p.hd, 0, 1), LEN.head));
-    J.up = dir(B, p.hd, 0, 1); J.face = dir(B, p.hd - 90, 0, 1);
+    const HB = J.HB = p.hy ? basis({ yaw: (p.yaw || 0) + p.hy }) : B; // hy: the head turns by itself, like when the eyes stay on one spot
+    J.up = dir(HB, p.hd, 0, 1); J.face = dir(HB, p.hd - 90, 0, 1);
     J.pn = dir(B, p.tp - 90, 0, 1); J.cn = dir(B, p.tc - 90, 0, 1); J.B = B;
     for (const S of ['L', 'R']) {
       const s = S === 'R' ? 1 : -1, leg = p['l' + S], arm = p['a' + S];
@@ -76,6 +77,10 @@ function solve(pose) {
   if (p.pin) place(v3.sub(p.pin.at, J[p.pin.j]));
   if (p.ball) J.ball = p.ball;
   if (p.ballOn) J.ball = v3.add(J['hand' + p.ballOn], [0, BALL_R + 2.5, 0]);
+  if (p.roll !== undefined) { // the ball rolls along the arms and over the chest: 0 is the right hand, 1 the left one
+    const line = ['handR', 'elbR', 'shR', 'neck', 'shL', 'elbL', 'handL'].map((j) => v3.add(J[j], j === 'neck' ? v3.add(v3.mul(J.cn, BALL_R + 9), [0, -4, 0]) : v3.add(v3.mul(J.cn, j.startsWith('sh') ? 9 : 2), [0, BALL_R + 4, 0]))), lens = line.slice(1).map((q, i) => v3.len(v3.sub(q, line[i]))); let at = p.roll * lens.reduce((a, b) => a + b, 0), i = 0;
+    while (i < lens.length - 1 && at > lens[i]) at -= lens[i++]; J.ball = v3.add(line[i], v3.mul(v3.sub(line[i + 1], line[i]), at / lens[i]));
+  }
   return J;
 }
 function mix(a, b, e) {
@@ -160,7 +165,7 @@ function figure(m, p, ghost) {
   }
   { // head
     const h = P('head'), bun = P(v3.add(J.head, v3.add(v3.mul(J.up, 8.5), v3.mul(J.face, -8.5)))), f = P(v3.add(J.head, v3.add(v3.mul(J.face, 4), v3.mul(J.up, -1.2))));
-    const t = cam.toward(J.face), side = J.B.R;
+    const t = cam.toward(J.face), side = J.HB.R;
     let s = `<circle cx="${n1(h[0])}" cy="${n1(h[1])}" r="${HEAD_R + 1.8}" fill="${halo}"/><circle cx="${n1(bun[0])}" cy="${n1(bun[1])}" r="5.6" fill="var(--hair)"/><circle cx="${n1(h[0])}" cy="${n1(h[1])}" r="${HEAD_R}" fill="var(--hair)"/>`;
     if (t < -0.1) s += `<circle cx="${n1(bun[0])}" cy="${n1(bun[1])}" r="7" fill="${halo}" opacity=".55"/><circle cx="${n1(bun[0])}" cy="${n1(bun[1])}" r="5.6" fill="var(--hair)"/>`;
     if (t > -0.35) {
@@ -182,6 +187,15 @@ function figure(m, p, ghost) {
     items.push([P('hand' + S)[2] + 3 + (m.dbUp || 0), g]);
   }
   if (J.ball) { const b = P(J.ball); items.push([b[2] + ((m.zfix || {}).ball || 0), `<circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R + 1.6}" fill="${halo}"/><circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R}" fill="var(--ball)"/><path d="M${n1(b[0] - 6)} ${n1(b[1] - 3.5)}q2-4.4 6-5" fill="none" stroke="var(--shine)" stroke-width="2.2" stroke-linecap="round"/>`]); }
+  const ring = (pts, w, c, d) => { const q = pts.map((x) => P(x)); items.push([d, stroke(q, w + 3.4, halo) + stroke(q, w, c)]); };
+  if (p.hoop) { // c: its middle, a and b: two directions in its plane
+    const { c, a, b, r } = p.hoop, N = 36; ring(Array.from({ length: N + 1 }, (_, i) => { const t = 2 * Math.PI * i / N; return v3.add(c, v3.add(v3.mul(a, r * Math.cos(t)), v3.mul(b, r * Math.sin(t)))); }), 4.5, 'var(--ball)', P('waist')[2] + (m.hoopUp || 0));
+  }
+  if (p.rope !== undefined) { // it hangs between the hands and goes round them: 0 is under the feet, 180 over the head
+    const t = p.rope * RAD, L = J.handL, R = J.handR, mid = v3.mul(v3.add(L, R), .5), deep = Math.cos(t) > 0 ? mid[1] - 2 : 196 - mid[1], way = [-Math.sin(t) * 74, -Math.cos(t) * deep, 0], pts = [];
+    for (let i = 0; i <= 24; i++) { const x = i / 24, k = Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 2)); pts.push(v3.add(v3.add(v3.mul(L, 1 - x), v3.mul(R, x)), v3.mul(way, k ** .8))); }
+    const half = pts.length >> 1; ring(pts.slice(0, half + 1), 3, 'var(--ball)', P('waist')[2] - 50); ring(pts.slice(half), 3, 'var(--ball)', P('waist')[2] + 50);
+  }
   items.sort((a, b) => a[0] - b[0]);
   return { svg: items.map((i) => i[1]).join(''), J, cam };
 }
@@ -189,8 +203,15 @@ function floor(m, p) {
   const cam = camera(m, p), P = cam.pt;
   let s = `<rect x="-160" y="0" width="320" height="40" fill="var(--floor)"/>`;
   const quad = (x0, x1, z0, z1, c) => `<path d="${pathOf([[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]].map((q) => P(q)))}Z" fill="${c}"/>`;
-  if (m.mat) s += quad(m.mat[0], m.mat[1], -30, 30, 'var(--mat)');
+  if (m.mat) s += quad(m.mat[0], m.mat[1], -(m.matZ || 30), m.matZ || 30, 'var(--mat)');
   if (m.wall !== undefined) { const a = P([m.wall, 0, -26]), b = P([m.wall, 0, 26]); s = `<path d="M${n1(b[0])} ${n1(b[1])}V-210H160V${n1(b[1])}Z" fill="var(--wall)"/><path d="M${n1(b[0])} ${n1(b[1])}V-210" stroke="var(--fig-far)" stroke-width="2" fill="none"/>` + s; }
+  if (m.back) s = `<rect x="-170" y="-215" width="340" height="215" fill="var(--wall)"/>` + s; // a wall right behind her
+  for (const [x0, z0, x1, z1] of m.lines || []) s += `<path d="${pathOf([P([x0, 0, z0]), P([x1, 0, z1])])}" stroke="var(--dot)" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+  if (m.bike) { // an exercise bike: everything behind her legs. The pedals follow the crank, p.crank in degrees
+    const C = m.bike, c = (p.crank || 0) * RAD, line = (a, b, w, c2) => `<path d="${pathOf([P(a), P(b)])}" stroke="${c2 || 'var(--fig-far)'}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`, o = P([C[0], C[1], 0]), wh = P([C[0] + 34, 25, 0]);
+    s += line([C[0] - 46, 3, 0], [C[0] + 56, 3, 0], 7) + `<circle cx="${n1(wh[0])}" cy="${n1(wh[1])}" r="21" fill="none" stroke="var(--fig-far)" stroke-width="6"/>` + line([C[0], C[1], 0], [C[0] - 21, C[3], 0], 7) + line([C[0], C[1], 0], [C[0] + 34, 25, 0], 7) + line([C[0] + 34, 25, 0], [C[0] + 36, C[4], 0], 7) + line([C[0] + 36, C[4], 0], [C[0] + 24, C[4] + 5, 0], 6) + line([C[0] - 32, C[3] + 2, 0], [C[0] - 10, C[3] + 2, 0], 9, 'var(--hair)');
+    for (const k of [1, -1]) { const e = [C[0] + k * C[2] * Math.cos(c), C[1] + k * C[2] * Math.sin(c), k * 7]; s += line([C[0], C[1], k * 4], e, 4, 'var(--metal)') + line([e[0] - 7, e[1], e[2]], [e[0] + 7, e[1], e[2]], 4, 'var(--metal)'); } s += `<circle cx="${n1(o[0])}" cy="${n1(o[1])}" r="5" fill="var(--metal)"/>`;
+  }
   if (m.seams) { // plain lines across the floor that slide back as she walks
     const off = ((p.fl || 0) % m.seams + m.seams) % m.seams;
     for (let x = -m.seams * 3; x <= m.seams * 4; x += m.seams) s += `<path d="${pathOf([P([x - off, 0, 0]), P([x - off, 0, 130])])}" stroke="var(--mat)" stroke-width="2" fill="none"/>`;
@@ -224,13 +245,16 @@ function trace(m) {
     const an = Math.atan2(a[1] - pts[i][1], a[0] - pts[i][0]), w = (r) => [a[0] - 8 * Math.cos(an + r), a[1] - 8 * Math.sin(an + r)];
     s += `<path d="${pathOf(pts)}" fill="none" stroke="var(--guide)" stroke-width="2.4" stroke-dasharray="1 5.5" stroke-linecap="round"/><path d="${pathOf([w(0.5), a, w(-0.5)])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
-  const c0 = camera(m, m.keys[0].p).pt;
-  for (const r of m.arrows || []) { const a = c0(r[0]), b = c0(r[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), w = (q) => [b[0] - 7 * Math.cos(an + q), b[1] - 7 * Math.sin(an + q)]; s += `<path d="${pathOf([a, b])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round"/><path d="${pathOf([w(0.6), b, w(-0.6)])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
+  return s + arrows(m, (r) => !r[2]);
+}
+function arrows(m, which) { // [from, to, parts]: with parts an arrow shows only then, like down while she bends and up while she rises
+  const c0 = camera(m, m.keys[0].p).pt; let s = '';
+  for (const r of (m.arrows || []).filter(which)) { const a = c0(r[0]), b = c0(r[1]), an = Math.atan2(b[1] - a[1], b[0] - a[0]), w = (q) => [b[0] - 7 * Math.cos(an + q), b[1] - 7 * Math.sin(an + q)]; s += `<path d="${pathOf([a, b])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round"/><path d="${pathOf([w(0.6), b, w(-0.6)])}" fill="none" stroke="var(--guide)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
   return s;
 }
 function draw(m, time) {
   const q = poseAt(m, time), f = figure(m, q.p);
-  return { svg: floor(m, q.p) + (m.traceSvg === undefined ? (m.traceSvg = trace(m)) : m.traceSvg) + (m.under ? guides(m, q.p, f.J, f.cam) : '') + f.svg + (m.under ? '' : guides(m, q.p, f.J, f.cam)), part: q.part };
+  return { svg: floor(m, q.p) + (m.traceSvg === undefined ? (m.traceSvg = trace(m)) : m.traceSvg) + arrows(m, (r) => r[2] && r[2].includes(q.part)) + (m.under ? guides(m, q.p, f.J, f.cam) : '') + f.svg + (m.under ? '' : guides(m, q.p, f.J, f.cam)), part: q.part };
 }
 const TIGHT = '-100 -205 200 219', VIEW = '-145 -201 290 219', LOW = '-130 -108 260 126';
 const boxOf = (m) => m.box || (m.low ? LOW : VIEW);
