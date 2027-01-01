@@ -1,7 +1,7 @@
 {
   "name": "personal-exercises-for-kids",
   "private": true,
-  "description": "A 12-week home strength and balance page with moving drawings",
+  "description": "Home exercise plans for kids who do gymnastics, with moving drawings and stars",
   "engines": {
     "node": ">=22"
   },
