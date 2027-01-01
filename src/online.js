@@ -5,11 +5,11 @@ const part = (v) => { // only what changes: null takes a field away. An empty pa
   const o = {}; for (const [k, x] of Object.entries(v)) { const y = x === null ? deleteField() : x && typeof x === 'object' && !Array.isArray(x) ? part(x) : x; if (y !== undefined) o[k] = y; }
   return Object.keys(o).length ? o : undefined;
 };
-// key: the long word in the private link. Everything of the family is under family/<key>: book is what the page saves, versions are plans as they were before a change, saved is what an older version of the page saved. That part is only read.
+// key: the long word in the private link. Everything of the family is under family/<key>, and what the test page saves is under trial/<its own word>. There book is what the page saves, versions are plans as they were before a change, saved is what an older version of the page saved. That part is only read.
 window.connectOnline = (config, key) => {
   const db = initializeFirestore(initializeApp(config), { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   if (config.emulator) connectFirestoreEmulator(db, '127.0.0.1', config.emulator);
-  const at = (name) => collection(db, 'family', key, name), book = at('book');
+  const at = (name) => collection(db, config.place || 'family', key, name), book = at('book');
   return {
     // next(both parts with their documents by name, seen by the server?, own taps still on the way?)
     watch: (next, error) => {

@@ -1,15 +1,16 @@
 // Before publishing from GitHub: adds the page's public settings to site/ and checks that the save rules fit.
 // A preview gets pretend-online.js in place of the database, so it cannot show or change what is saved, not even with the private link.
-// The test page of the branch plan-editor is a preview too. It says on top what it is, and keeps its taps in the browser.
+// The test page of the branch plan-editor is a preview too. It says on top what it is. Without a link of its own it keeps the taps in the browser. With the link the owner has, it keeps them online, in a place apart from what is saved for the real page.
 import { appendFileSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { mark, pageSettings, rulesInUse, settings } from './rules.mjs';
 
 const preview = !!process.env.PREVIEW, editor = process.env.PREVIEW === 'editor', wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const HOW = 'The owner runs node cloud/connect.mjs in Google Cloud Shell, from a fresh copy of this repository, then re-runs this job.';
 let page; try { page = await pageSettings(); } catch (e) { console.log('::error title=Not published::' + e.message + '. ' + HOW); process.exit(1); }
-writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + (editor ? '{ preview: true, keep: true };' : preview ? '{ preview: true };' : JSON.stringify(page) + ';') + '\n');
+writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + (editor ? JSON.stringify({ preview: true, keep: true, ...page }) + ';' : preview ? '{ preview: true };' : JSON.stringify(page) + ';') + '\n');
 if (preview) {
-  copyFileSync(new URL('pretend-online.js', import.meta.url), 'site/online.js');
+  const pretend = new URL('pretend-online.js', import.meta.url);
+  if (editor) writeFileSync('site/online.js', readFileSync('site/online.js', 'utf8') + ';window.trialOnline = window.connectOnline;\n' + readFileSync(pretend, 'utf8')); else copyFileSync(pretend, 'site/online.js');
   writeFileSync('site/phone.html', '<!DOCTYPE html><title>The preview as wide as a phone, light and dark</title>' + ['light', 'dark'].map((c) => '<iframe title="Phone, ' + c + '" src="/f/pretendpretendpretend" width="390" height="900" style="color-scheme:' + c + '"></iframe>').join('') + '\n'); // for browsers that cannot be made this narrow or dark
 }
 

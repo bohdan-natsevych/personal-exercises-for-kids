@@ -41,12 +41,29 @@ service cloud.firestore {
       allow create, update: if inBook(id, request.resource.data);
     }
     // A plan as it was before a change. Only new ones are added.
+    function inVersions(id, d) { return id.matches('[a-z0-9]{4,20}-[0-9]{10,16}') && d.keys().hasOnly(['plan', 'at', 'doc']) && short(d.plan, 20) && short(d.at, 40) && d.doc is map; }
     match /family/__KEY__/versions/{id} {
       allow read: if true;
-      allow create: if id.matches('[a-z0-9]{4,20}-[0-9]{10,16}') && request.resource.data.keys().hasOnly(['plan', 'at', 'doc']) && short(request.resource.data.plan, 20) && short(request.resource.data.at, 40) && request.resource.data.doc is map;
+      allow create: if inVersions(id, request.resource.data);
+    }
+    // The test page has a long word and a place of its own. It opens nothing of the family's, and the private link opens nothing here.
+    match /trial/__TRIAL__/saved/{id} {
+      allow read: if true;
+    }
+    match /trial/__TRIAL__/book/{id} {
+      allow read, delete: if true;
+      allow create, update: if inBook(id, request.resource.data);
+    }
+    match /trial/__TRIAL__/versions/{id} {
+      allow read: if true;
+      allow create: if inVersions(id, request.resource.data);
     }
     // Always empty. Publishing asks for it to see whether these exact rules are the ones in use.
     match /rules/__MARK__ {
+      allow get: if true;
+    }
+    // The same for the page from before there were plans: what it saves is still let through, so it can still be published.
+    match /rules/790ca9ea998ab6627aee {
       allow get: if true;
     }
   }

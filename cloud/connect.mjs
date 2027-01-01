@@ -1,15 +1,15 @@
 // The owner's setup, for a page that is already online. Run it in Google Cloud Shell: node cloud/connect.mjs
 // 1. It makes a copy of everything saved and of the save rules in use.
-// 2. It puts the new save rules in use, for the same private link. If the stars did not open with them, it would put the old ones back.
+// 2. It puts the new save rules in use, for the same private link. The test page gets a link and a place of its own. If the stars did not open with them, it would put the old ones back.
 // 3. It lets this one GitHub repository publish the page, and nothing else. No password or key is stored on GitHub.
-// It never writes, changes or deletes a saved entry, and never makes a new private link. Safe to run again.
+// It never writes, changes or deletes a saved entry, and never makes a new private link for the stars. Safe to run again.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { address, opens, pageSettings, rulesFor, rulesInUse, saved, settings } from './rules.mjs';
-import { starsIn } from './stars.mjs';
+import { address, opens, pageSettings, rulesFor, rulesInUse, saved, settings, testAddress } from './rules.mjs';
+import { starsBefore, starsIn } from './stars.mjs';
 
 const { project, projectNumber, repo, repoId, ownerId, pool, provider } = settings;
 const say = (t = '') => console.log(t), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,7 +35,7 @@ async function rulesApi(path, method = 'GET', body) { // Firebase's own service 
   return answer;
 }
 const RELEASE = 'releases/cloud.firestore', use = (rulesetName) => rulesApi(RELEASE, 'PATCH', { release: { name: 'projects/' + project + '/' + RELEASE, rulesetName } });
-const madeUp = () => Array.from({ length: 26 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join(''); // only to check that other links are refused
+const madeUp = () => Array.from({ length: 26 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join(''); // for the test page, and to check that other links are refused
 
 say('\n1. Finding the saved stars in ' + project + ' and making a copy');
 const token = pass();
@@ -45,23 +45,28 @@ try { oldName = (await rulesApi(RELEASE)).rulesetName; oldRules = (await rulesAp
 // The rules in use say which long word opens the stars. Taking it from there means it can never be a wrong or a new one.
 const words = [...new Set([...oldRules.matchAll(/match\s+\/family\/([^/\s]+)\/saved\//g)].map((m) => m[1]))], key = words[0];
 if (words.length !== 1 || !/^[a-z0-9]{20,40}$/.test(key)) stop('The save rules in use do not name one private link.');
-if (await opens(key, apiKey) !== 'yes') stop('The private link in the save rules does not open the stars. Check the internet and run this again.');
-let before; try { before = await saved(key, apiKey); } catch (e) { stop(e.message + '.'); }
-const count = Object.keys(before).length, stars = starsIn(before);
+if (await opens('family/' + key + '/saved', apiKey) !== 'yes') stop('The private link in the save rules does not open the stars. Check the internet and run this again.');
+const trial = (/match\s+\/trial\/([a-z0-9]{20,40})\/book\//.exec(oldRules) || [])[1] || madeUp(); // the test page keeps its link when this runs again
+const PARTS = ['saved', 'book', 'versions'].filter((part) => oldRules.includes('/family/' + key + '/' + part + '/')); // the older rules know only the first one
+const everything = async () => Object.fromEntries(await Promise.all(PARTS.map(async (part) => [part, await saved(key, apiKey, part)]))), size = (all) => Object.values(all).reduce((a, x) => a + Object.keys(x).length, 0);
+let before; try { before = await everything(); } catch (e) { stop(e.message + '.'); }
+const count = size(before), stars = starsIn(before.saved, before.book), old = before.book ? stars : starsBefore(before.saved);
 if (!count) stop('Nothing is saved under the private link, but stars were expected.');
 const copy = join(homedir(), 'home-gymnastics-copy-' + new Date().toISOString().slice(0, 23).replace(/\D/g, '-') + '.json');
-writeFileSync(copy, JSON.stringify({ project, path: 'family/' + key + '/saved', entries: before, rulesetName: oldName, rules: oldRules }, null, 1), { mode: 0o600, flag: 'wx' });
-const again = JSON.parse(readFileSync(copy, 'utf8')); if (Object.keys(again.entries).length !== count || again.rules !== oldRules) stop('The copy could not be written.');
-say('   Saved entries: ' + count + '. Stars on the page: ' + stars.now + '.\n   The copy is in this Cloud Shell: ' + copy);
+writeFileSync(copy, JSON.stringify({ project, path: 'family/' + key + '/saved', entries: before.saved, book: before.book, versions: before.versions, rulesetName: oldName, rules: oldRules }, null, 1), { mode: 0o600, flag: 'wx' });
+const again = JSON.parse(readFileSync(copy, 'utf8')); if (size({ saved: again.entries, book: again.book || {}, versions: again.versions || {} }) !== count || again.rules !== oldRules) stop('The copy could not be written.');
+say('   Saved entries: ' + count + '. Stars on the page: ' + old.now + '.\n   The copy is in this Cloud Shell: ' + copy);
 
 say('2. Putting the new save rules in use, for the same private link');
 state = 'No saved entry was changed or removed. The copy is in ' + copy + '.';
-if (oldRules !== rulesFor(key)) {
-  let fresh; try { fresh = (await rulesApi('rulesets', 'POST', { source: { files: [{ name: 'firestore.rules', content: rulesFor(key) }] } })).name; await use(fresh); } catch (e) { stop('Firebase says: ' + e.message + '\nThe old save rules are still in use.'); }
+const newRules = rulesFor(key, trial);
+if (oldRules !== newRules) {
+  let fresh; try { fresh = (await rulesApi('rulesets', 'POST', { source: { files: [{ name: 'firestore.rules', content: newRules }] } })).name; await use(fresh); } catch (e) { stop('Firebase says: ' + e.message + '\nThe old save rules are still in use.'); }
 }
-let rules, mine, other;
-for (let i = 0; i < 24; i++) { if (i) await wait(5000); rules = await rulesInUse(apiKey); mine = await opens(key, apiKey); other = await opens(madeUp(), apiKey); if (rules === 'yes' && mine === 'yes' && other === 'no') break; }
-if (rules !== 'yes' || mine !== 'yes' || other !== 'no') {
+const open = ['family/' + key + '/saved', 'family/' + key + '/book', 'trial/' + trial + '/book'], closed = ['family/' + madeUp() + '/saved', 'family/' + trial + '/saved', 'trial/' + key + '/book']; // neither of the two links opens what the other one does
+const works = async () => await rulesInUse(apiKey) === 'yes' && (await Promise.all([...open.map(async (p) => await opens(p, apiKey) === 'yes'), ...closed.map(async (p) => await opens(p, apiKey) === 'no')])).every(Boolean);
+let right = false; for (let i = 0; i < 24 && !right; i++) { if (i) await wait(5000); right = await works(); }
+if (!right) {
   try { await use(oldName); } catch (e) { stop('The new save rules did not work, and the old ones could not be put back. Send Claude this message. Firebase says: ' + e.message); }
   stop('The new save rules did not work as they should, so the old ones are back in use.');
 }
@@ -83,9 +88,10 @@ gcloud(['iam', 'service-accounts', 'add-iam-policy-binding', account, '--role=ro
   '--member=principalSet://iam.googleapis.com/projects/' + projectNumber + '/locations/global/workloadIdentityPools/' + pool + '/attribute.repository_id/' + repoId]);
 
 say('4. Comparing with the copy');
-let after; try { after = await saved(key, apiKey); } catch (e) { stop(e.message + '.'); }
+let after; try { after = await everything(); } catch (e) { stop(e.message + '.'); }
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b || {}).sort());
-const changed = Object.keys(before).filter((k) => !same(before[k], after[k])), now = starsIn(after);
-say('   Saved entries: ' + count + ' before, ' + Object.keys(after).length + ' after\n   Stars on the page: ' + stars.now + ' before, ' + now.now + ' after');
+const changed = PARTS.flatMap((part) => Object.keys(before[part]).filter((k) => !same(before[part][k], after[part][k]))), now = starsIn(after.saved, after.book);
+say('   Saved entries: ' + count + ' before, ' + size(after) + ' after\n   Stars on the page: ' + stars.now + ' before, ' + now.now + ' after');
+if (!before.book) { const today = starsBefore(after.saved), fits = today.all === now.all && today.now === now.now; say('   Counted by the page of today: ' + today.now + '. Counted by the new page with plans: ' + now.now + '. ' + (fits ? 'The same.' : 'NOT THE SAME, tell Claude before the new page goes live.')); }
 if (changed.length || now.all < stars.all) stop('These entries are not the same as in the copy: ' + (changed.join(', ') || 'none, but there are fewer stars') + '.\nIf nobody used the page in the last minutes, tell Claude before you do anything else.');
-say('\nDONE. GitHub can publish the page now. Your private link is the same as before:\n\n   ' + address + '/f/' + key + '\n');
+say('\nDONE. GitHub can publish the page now. Your private link is the same as before:\n\n   ' + address + '/f/' + key + '\n\nThe test page, with stars of its own:\n\n   ' + testAddress + '/f/' + trial + '\n');

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { settings } from '../../cloud/rules.mjs';
 const real = globalThis.setTimeout, load = () => JSON.parse(readFileSync(process.env.CLOUD, 'utf8')), keep = (c) => writeFileSync(process.env.CLOUD, JSON.stringify(c));
 globalThis.setTimeout = (f, ms, ...x) => real(f, ms >= 1000 ? 5 : ms, ...x);
-const parts = (rules) => ({ key: (/family\/(\w+)\/saved/.exec(rules) || [])[1], mark: (/match \/rules\/(\w+) /.exec(rules) || [])[1] });
+const named = (rules, re) => [...rules.matchAll(re)].map((m) => m[1]); // the places and the marks that the rules open
 globalThis.fetch = async (u, o = {}) => {
   const c = load(), say = (status, body = {}) => ({ status, ok: status === 200, json: async () => body }), url = new URL(String(u)), path = url.pathname, how = o.method || 'GET';
   if (c.offline) throw new Error('no internet');
@@ -21,9 +21,9 @@ globalThis.fetch = async (u, o = {}) => {
     const set = c.rulesets['projects/p/rulesets/' + path.split('/').pop()]; return set ? say(200, { source: { files: [{ content: set }] } }) : say(404);
   }
   if (how !== 'GET') { c.log.push('WRITE ' + how + ' ' + path); keep(c); return say(200); } // nothing may ever get here
-  const now = parts(c.rulesets?.[c.release] || ''), works = !(c.broken && c.release !== 'projects/p/rulesets/old');
-  if (path.includes('/documents/rules/')) return say(now.mark && path.endsWith('/rules/' + now.mark) ? 404 : 403);
-  if (!c.open && !(works && now.key && path.includes('/family/' + now.key + '/'))) return say(403);
-  const names = Object.keys(c.docs).sort(), from = +(url.searchParams.get('pageToken') || 0), size = Math.min(+url.searchParams.get('pageSize'), 7);
-  return say(200, { documents: names.slice(from, from + size).map((n) => ({ name: 'x/saved/' + n, fields: c.docs[n] })), ...(from + size < names.length && { nextPageToken: String(from + size) }) });
+  const rules = c.rulesets?.[c.release] || '', works = !(c.broken && c.release !== 'projects/p/rulesets/old'), place = path.split('/documents/')[1];
+  if (place.startsWith('rules/')) return say(named(rules, /match \/rules\/(\w+) /g).includes(place.slice(6)) ? 404 : 403);
+  if (!works || !named(rules, /match \/((?:family|trial)\/\w+\/\w+)\//g).includes(place)) return say(403);
+  const docs = place.startsWith('trial/') ? {} : c[{ saved: 'docs' }[place.split('/')[2]] || place.split('/')[2]] || {}, names = Object.keys(docs).sort(), from = +(url.searchParams.get('pageToken') || 0), size = Math.min(+url.searchParams.get('pageSize'), 7);
+  return say(200, { documents: names.slice(from, from + size).map((n) => ({ name: 'x/saved/' + n, fields: docs[n] })), ...(from + size < names.length && { nextPageToken: String(from + size) }) });
 };

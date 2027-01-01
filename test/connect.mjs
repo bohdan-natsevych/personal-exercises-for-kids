@@ -4,9 +4,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileS
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { mark, rulesFor, settings } from '../cloud/rules.mjs';
 
-const here = fileURLToPath(new URL('.', import.meta.url)), top = join(here, '..'), KEY = 'abcdefghjkmnpqrstuvwxyz234', OLD = 'projects/p/rulesets/old';
+const here = fileURLToPath(new URL('.', import.meta.url)), top = join(here, '..'), KEY = 'abcdefghjkmnpqrstuvwxyz234', TRIAL = 'zyxwvutsrqpnmkjhgfedcba432', OLD = 'projects/p/rulesets/old';
 let bad = 0, n = 0; const eq = (t, a, b = true) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; console.log('FAIL ' + t + '\n   got  ' + JSON.stringify(a) + '\n   want ' + JSON.stringify(b)); } };
 // a child with one confirmed session, so 10 stars, and more entries than fit in one answer
 const word = (v) => ({ value: { stringValue: v } }), docs = { pin: { salt: { stringValue: 'abc' }, hash: { stringValue: 'f'.repeat(64) } }, 'ok-1-tue': word('yes'), 'done-1-tue': word('waiting') };
@@ -20,6 +21,7 @@ function go(at, script, { env = {}, cwd = top } = {}) {
     let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => done({ out, code }));
   });
 }
+const trialOf = (c) => (/trial\/(\w+)\/book/.exec(c.rulesets[c.release]) || [])[1];
 const sorted = (o) => Object.entries(o).sort();
 const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (c, re) => c.log.filter((l) => re.test(l)).length, safe = (c) => [did(c, /^WRITE/), JSON.stringify(c.docs) === JSON.stringify(docs)];
 
@@ -27,7 +29,8 @@ const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (
   const at = place(online({ slow: 2 })); let r = await go(at, 'connect.mjs'), c = at.read();
   eq('done, with the same private link', [r.code, r.out.includes('DONE'), r.out.includes('.web.app/f/' + KEY + '\n')], [0, true, true]);
   eq('says the stars before and after', [r.out.includes('Saved entries: 19 before, 19 after'), r.out.includes('Stars on the page: 10 before, 10 after')], [true, true]);
-  eq('new rules for the same private link', c.rulesets[c.release] === rulesFor(KEY));
+  const trial = trialOf(c); eq('new rules for the same private link, and another one for the test page', [/^[a-z0-9]{26}$/.test(trial), trial !== KEY, c.rulesets[c.release] === rulesFor(KEY, trial), r.out.includes('-editor.web.app/f/' + trial + '\n')], [true, true, true, true]);
+  eq('the two ways of counting stars are compared', r.out.includes('Counted by the page of today: 10. Counted by the new page with plans: 10. The same.'));
   eq('nothing saved was written or changed', safe(c), [0, true]);
   const [file] = at.copies(), copy = JSON.parse(readFileSync(join(at.home, file), 'utf8'));
   eq('the copy holds every entry and the old rules, for the owner only', [sorted(copy.entries), copy.rules, copy.rulesetName, statSync(join(at.home, file)).mode & 0o77], [sorted(docs), oldRules, OLD, 0]);
@@ -35,8 +38,13 @@ const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (
   eq('made in Google Cloud', made(c), [settings.provider, settings.pool, settings.account + '@' + settings.project + '.iam.gserviceaccount.com'].sort());
   const gate = c.log.find((l) => /create-oidc/.test(l)); eq('only this repository gets in', gate.includes("assertion.repository_id=='" + settings.repoId + "' && assertion.repository_owner_id=='" + settings.ownerId + "'"));
   eq('and only as the publisher of Hosting', c.log.filter((l) => /--role=/.test(l)).map((l) => /--role=(\S+)/.exec(l)[1]).filter((x, i, a) => a.indexOf(x) === i), ['roles/firebasehosting.admin', 'roles/iam.workloadIdentityUser']);
-  eq('the private link is in no command', c.log.some((l) => l.includes(KEY)), false);
-  const release = c.release; r = await go(at, 'connect.mjs'); c = at.read(); eq('run again: nothing made twice, same rules, same stars', [r.code, made(c).length, c.release === release, did(c, /update-oidc/), safe(c), r.out.includes('10 before, 10 after')], [0, 3, true, 1, [0, true], true]);
+  eq('the private links are in no command', c.log.some((l) => l.includes(KEY) || l.includes(trial)), false);
+  const release = c.release; r = await go(at, 'connect.mjs'); c = at.read(); eq('run again: nothing made twice, same rules, same links, same stars', [r.code, made(c).length, c.release === release, trialOf(c) === trial, did(c, /update-oidc/), safe(c), r.out.includes('10 before, 10 after')], [0, 3, true, true, 1, [0, true], true]);
+}
+{ // the page with plans is live: what it saved is in the copy too, and counts
+  const num = (v) => ({ integerValue: String(v) }), map = (fields) => ({ mapValue: { fields } }), book = { 'day-first-1-fri': { ok: { stringValue: 'yes' }, gave: map({ moves: num(7), full: num(3), days: { arrayValue: { values: [{ stringValue: 'fri' }] } } }) } }, versions = { 'first-1767225600000': { plan: { stringValue: 'first' } } };
+  const at = place(online({ release: 'projects/p/rulesets/now', rulesets: { [OLD]: oldRules, 'projects/p/rulesets/now': rulesFor(KEY, TRIAL) }, book, versions })), r = await go(at, 'connect.mjs'), c = at.read(), copy = JSON.parse(readFileSync(join(at.home, at.copies()[0]), 'utf8'));
+  eq('with plans: everything is in the copy and nothing changes', [r.code, r.out.includes('Saved entries: 21 before, 21 after'), copy.book, copy.versions, c.release, trialOf(c), safe(c), r.out.includes('page of today')], [0, true, book, versions, 'projects/p/rulesets/now', TRIAL, [0, true], false]);
 }
 for (const [name, trouble, want] of [ // each of these must stop before anything is changed
   ['not let in', { denied: true }, 'did not let this shell in'], ['no internet', { offline: true }, 'only for a page that is already online'], ['no page online', { settings: false }, 'only for a page that is already online'],
@@ -51,7 +59,7 @@ for (const [name, trouble, want] of [ // each of these must stop before anything
 }
 { // Google Cloud refuses the second half
   const at = place(online({ noServices: true })), r = await go(at, 'connect.mjs'), c = at.read();
-  eq('stars open, GitHub not connected, and it says so', [r.code, r.out.includes('GitHub is not connected yet'), c.rulesets[c.release] === rulesFor(KEY), safe(c), at.copies().length], [1, true, true, [0, true], 1]);
+  eq('stars open, GitHub not connected, and it says so', [r.code, r.out.includes('GitHub is not connected yet'), c.rulesets[c.release] === rulesFor(KEY, trialOf(c)), safe(c), at.copies().length], [1, true, true, [0, true], 1]);
 }
 { // an entry goes missing during the setup, whatever the reason
   const at = place(online({ eats: 'ok-1-tue' })), r = await go(at, 'connect.mjs');
@@ -59,7 +67,7 @@ for (const [name, trouble, want] of [ // each of these must stop before anything
   eq('and the copy still has it', JSON.parse(readFileSync(join(at.home, at.copies()[0]), 'utf8')).entries['ok-1-tue'], word('yes'));
 }
 // the check before publishing
-const folder = mkdtempSync(join(tmpdir(), 'site-')), config = () => readFileSync(join(folder, 'site/config.js'), 'utf8'), fits = { rulesets: { [OLD]: rulesFor(KEY) } }; mkdirSync(join(folder, 'site'));
+const folder = mkdtempSync(join(tmpdir(), 'site-')), config = () => readFileSync(join(folder, 'site/config.js'), 'utf8'), fits = { rulesets: { [OLD]: rulesFor(KEY, TRIAL) } }; mkdirSync(join(folder, 'site'));
 for (const [name, cloud, pull, code, words] of [['pull request', fits, 'pr-7', 0, 'in use: yes'], ['other rules, pull request', {}, 'pr-7', 0, '::warning title=Not ready for main::'], ['main', fits, '', 0, 'in use: yes'], ['other rules, main', {}, '', 1, '::error title=Not published::This version needs its own save rules'], ['no settings', { settings: false }, '', 1, 'Firebase did not give the page settings'], ['no internet', { offline: true }, '', 1, '::error title=Not published::']]) {
   const at = place(online(cloud)), out = join(at.home, 'out'); writeFileSync(out, ''); const r = await go(at, 'ready.mjs', { cwd: folder, env: { PREVIEW: pull, GITHUB_OUTPUT: out } });
   eq('before publishing, ' + name, [r.code, r.out.includes(words), r.out.includes(KEY), safe(at.read())], [code, true, false, [0, true]]);
@@ -70,9 +78,11 @@ eq('the live page gets its settings', config(), 'window.GYM_CONFIG = {"projectId
 // the test page of the branch plan-editor
 {
   const built = '<title>Home gymnastics week</title>\n<body>\n<p>page</p>\n', site = (f) => join(folder, 'site', f), page = () => readFileSync(site('index.html'), 'utf8'), at = place(online(fits)), env = (preview, ref) => ({ cwd: folder, env: { PREVIEW: preview, GITHUB_REF: ref } });
-  writeFileSync(site('index.html'), built); writeFileSync(join(folder, 'firebase.json'), readFileSync(join(top, 'firebase.json')));
+  writeFileSync(site('index.html'), built); writeFileSync(site('online.js'), 'REAL'); writeFileSync(join(folder, 'firebase.json'), readFileSync(join(top, 'firebase.json')));
   let r = await go(at, 'ready.mjs', env('editor', 'refs/heads/plan-editor'));
-  eq('test page: no way to the saved stars, and it says what it is', [r.code, config(), readFileSync(site('online.js'), 'utf8') === readFileSync(join(top, 'cloud/pretend-online.js'), 'utf8'), page().includes('Test page. Nothing here changes the real stars.'), page().endsWith('<p>page</p>\n')], [0, 'window.GYM_CONFIG = { preview: true, keep: true };\n', true, true, true]);
+  eq('test page: it says what it is, and has the real way in beside the made-up one', [r.code, config(), readFileSync(site('online.js'), 'utf8') === 'REAL;window.trialOnline = window.connectOnline;\n' + readFileSync(join(top, 'cloud/pretend-online.js'), 'utf8'), page().includes('Test page. Nothing here changes the real stars.'), page().endsWith('<p>page</p>\n')], [0, 'window.GYM_CONFIG = {"preview":true,"keep":true,"projectId":"' + settings.project + '","apiKey":"KEY123","appId":"1:2:web:3"};\n', true, true, true]);
+  const w = { calls: [], connectOnline: (config, key) => { w.calls.push([config.place, key]); return 'real'; } }; w.window = w; w.setTimeout = setTimeout; runInNewContext(readFileSync(site('online.js'), 'utf8').replace('REAL', ''), w); runInNewContext(config(), w);
+  const pretend = w.connectOnline({ ...w.GYM_CONFIG, place: 'family' }, 'pretendpretendpretend'), real = w.connectOnline({ ...w.GYM_CONFIG, place: 'family' }, KEY); eq('test page: its first address keeps nothing online, and every other link asks only for a trial place', [typeof pretend.watch, real, w.calls], ['function', 'real', [['trial', KEY]]]);
   const asked = () => at.read().log.filter((l) => /^firebase /.test(l)), editor = settings.editorSite, firsts = ['firebase hosting:sites:list', 'firebase hosting:sites:create ' + editor, 'firebase deploy ' + editor];
   r = await go(at, 'publish.mjs', env('editor', 'refs/heads/plan-editor')); eq('test page: makes its own site once and publishes only there', [r.code, asked(), at.read().shown], [0, firsts, [editor]]);
   r = await go(at, 'publish.mjs', env('editor', 'refs/heads/plan-editor')); eq('test page, published again', [r.code, asked(), at.read().shown.includes(settings.site)], [0, [...firsts, firsts[0], firsts[2]], false]);

@@ -1,13 +1,13 @@
 // a stand-in for a phone: the real page and Firebase's real browser code, its own browser storage, its own internet switch
 const {JSDOM,VirtualConsole,ResourceLoader}=require('jsdom'),net=require('net'),{webcrypto}=require('crypto'),{IDBFactory,IDBKeyRange}=require('fake-indexeddb');const FDB=require('fake-indexeddb');
-const KEY='testkeytestkeytestkey234567',HOST='http://127.0.0.1:5000',DB='http://127.0.0.1:8080/v1/projects/demo-gym/databases/(default)/documents/family/'+KEY;let errs=[];const sleep=(t)=>new Promise(r=>setTimeout(r,t));
+const KEY='testkeytestkeytestkey234567',TRIAL='trialtrialtrialtrialtrial22',HOST='http://127.0.0.1:5000',DOCS='http://127.0.0.1:8080/v1/projects/demo-gym/databases/(default)/documents/',DB=DOCS+'family/'+KEY;let errs=[];const sleep=(t)=>new Promise(r=>setTimeout(r,t));
 async function until(f,ms=9000){const t=Date.now();for(;;){let v;try{v=await f()}catch(e){v=false}if(v)return v;if(Date.now()-t>ms)return false;await sleep(25)}}
 async function phone(name){const socks=new Set();let on=true;const srv=net.createServer(c=>{if(!on){c.destroy();return}const s=net.connect(8080,'127.0.0.1');socks.add(c);socks.add(s);c.pipe(s);s.pipe(c);for(const x of [c,s]){x.on('error',()=>{c.destroy();s.destroy()});x.on('close',()=>{socks.delete(x);c.destroy();s.destroy()})}});await new Promise(r=>srv.listen(0,'127.0.0.1',r));
  const P={name,port:srv.address().port,idb:new IDBFactory(),ls:{},clear(){P.idb=new IDBFactory();P.ls={}},page:null,
  async net(v){on=v;if(!v)for(const s of socks)s.destroy();if(P.page)P.page.w.dispatchEvent(new P.page.w.Event(v?'online':'offline'))},
  async open(path='/f/'+KEY,o={}){P.last=null;const vc=new VirtualConsole();vc.on('jsdomError',e=>{errs.push(name+': '+e.message);});vc.on('error',(...a)=>{const t=a.map(String).join(' ');if(!/Could not reach|WebChannel|offline|Failed to obtain|RPC|INTERNAL UNHANDLED/.test(t))errs.push(name+' console: '+t.slice(0,300))});
   const dom=await JSDOM.fromURL(HOST+path,{runScripts:'dangerously',resources:'usable',virtualConsole:vc,pretendToBeVisual:true,beforeParse(w){
-   Object.defineProperty(w,'GYM_CONFIG',{get:()=>({projectId:'demo-gym',apiKey:'fake',appId:'1:1:web:1',emulator:P.port}),set(){}});
+   Object.defineProperty(w,'GYM_CONFIG',{get:()=>({projectId:'demo-gym',apiKey:'fake',appId:'1:1:web:1',emulator:P.port,place:o.place}),set(){}});
    if(o.noIdb)Object.defineProperty(w,'indexedDB',{get(){return undefined}});else{w.indexedDB=P.idb;w.IDBKeyRange=IDBKeyRange;for(const k of ['IDBCursor','IDBCursorWithValue','IDBDatabase','IDBFactory','IDBIndex','IDBObjectStore','IDBOpenDBRequest','IDBRequest','IDBTransaction','IDBVersionChangeEvent'])w[k]=FDB[k]}
    for(const k in P.ls)w.localStorage.setItem(k,P.ls[k]);
    Object.defineProperty(w.navigator,'onLine',{get:()=>on});Object.defineProperty(w,'crypto',{value:webcrypto});w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.Uint8Array=Uint8Array;w.ArrayBuffer=ArrayBuffer;w.structuredClone=structuredClone;
@@ -28,8 +28,8 @@ async function phone(name){const socks=new Set();let on=true;const srv=net.creat
 const plain=(v)=>'stringValue' in v?v.stringValue:'integerValue' in v?+v.integerValue:'doubleValue' in v?v.doubleValue:'booleanValue' in v?v.booleanValue:'arrayValue' in v?(v.arrayValue.values||[]).map(plain):'mapValue' in v?fields(v.mapValue.fields):null,fields=(f)=>Object.fromEntries(Object.entries(f||{}).map(([k,v])=>[k,plain(v)]));
 const sorted=(x)=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v); // the same things in the same order
 // what the server holds: book is what the page saves, saved the entries from before there were plans
-const server=async(part='book')=>{const o={};let t='';do{const r=await (await fetch(DB+'/'+part+'?pageSize=300'+(t?'&pageToken='+t:''))).json();for(const x of r.documents||[])o[x.name.split('/').pop()]=fields(x.fields);t=r.nextPageToken}while(t);return o};
+const server=async(part='book',from=DB)=>{const o={};let t='';do{const r=await (await fetch(from+'/'+part+'?pageSize=300'+(t?'&pageToken='+t:''))).json();for(const x of r.documents||[])o[x.name.split('/').pop()]=fields(x.fields);t=r.nextPageToken}while(t);return o};
 const wire=(v)=>typeof v==='string'?{stringValue:v}:Number.isInteger(v)?{integerValue:String(v)}:typeof v==='number'?{doubleValue:v}:Array.isArray(v)?{arrayValue:{values:v.map(wire)}}:typeof v==='boolean'?{booleanValue:v}:{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,wire(x)]))}};
 const put=(path,d)=>fetch((path.startsWith('http')?'':DB+'/')+path,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({fields:wire(d).mapValue.fields})}).then(r=>r.status); // saves something past the page, as an older page or another device would
 const wipe=()=>fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-gym/databases/(default)/documents',{method:'DELETE'});
-module.exports={phone,sleep,until,server,wipe,put,sorted,errs,KEY,DB};
+module.exports={phone,sleep,until,server,wipe,put,sorted,errs,KEY,TRIAL,DOCS,DB};
