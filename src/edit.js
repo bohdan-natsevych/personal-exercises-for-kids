@@ -24,6 +24,7 @@ function setTest(p, w, on) { // a new test week gets goals between the ones besi
   for (const id in p.moves) { const x = p.moves[id], c = cardOf(id); if (!on) { if (x.test) { delete x.test[w]; if (!Object.keys(x.test).length) delete x.test; } continue; } if (!c.test || (x.test && !Object.keys(x.test).length)) continue;
     const t = x.test || {}, at = Object.keys(t).map(Number), a = Math.max(...at.filter((k) => k < w)), b = Math.min(...at.filter((k) => k > w)); x.test = { ...t, [w]: !at.length ? c.test.full.n[0] : !(a in t) ? t[b] : !(b in t) ? t[a] : Math.round(t[a] + (t[b] - t[a]) * (w - a) / (b - a)) }; }
 }
+function setKind(p, d, w, k) { const now = p.week[d] || 'off', s = setFrom(typeof now === 'string' ? { 1: now } : now, w, k), keys = Object.keys(s); p.week[d] = keys.length === 1 && keys[0] === '1' ? s[1] : s; } // home, club or off from week w on
 function addMove(p, d, id, w) {
   const day = p.days[d], later = day.items.find((x) => x.id === id && (x.from || 1) > w); if (later) { if (w === 1) delete later.from; else later.from = w; } else day.items.push(w === 1 ? { id } : { id, from: w }); if (!p.moves[id]) newMove(p, id);
 }
@@ -60,7 +61,7 @@ const openSub = (sub) => { draft.sub = { ...sub, back: scrollY }; paintDraft(); 
 const closeEdit = () => { draft = null; fresh = []; memo.set('draft', ''); goParent(); };
 function saveBar() {
   const bar = el('div', 'savebar'), say = el('p', 'quiet'), undo = push('btn slim', 'Undo', () => { if (!draft.undo.length) return; draft.plan = JSON.parse(draft.undo.pop()); keepDraft(); paintDraft(); });
-  const go = push('btn main', 'Save plan', async () => { if (!isOpen()) return store.change(); const p = tidy(draft.plan); if (await savePlan(p, {})) closeEdit(); else say.textContent = 'Not saved. Try again.'; }), dirty = () => draft.unsaved || draft.undo.length > 0;
+  const go = push('btn main', 'Save plan', async () => { if (!isOpen()) return store.change(); const p = tidy(draft.plan), old = draft.unsaved ? null : JSON.parse(draft.base), id = draft.id; if (await savePlan(p, {})) { if (old && JSON.stringify(old) !== JSON.stringify(plain(p))) keepVersion(id, old); closeEdit(); } else say.textContent = 'Not saved. Try again.'; }), dirty = () => draft.unsaved || draft.undo.length > 0;
   const stop = el('span'); say.setAttribute('role', 'status'); bar.append(go, undo, stop, say);
   onDraft(() => { undo.disabled = !draft.undo.length; stop.replaceChildren(dirty() ? sureButton('Cancel', 'Lose the changes?', closeEdit, 'btn slim') : push('btn slim', 'Close', closeEdit)); }); return bar;
 }
@@ -68,7 +69,17 @@ function saveBar() {
 function editView() {
   const p = draft.plan, name = textField(p.name, 'Name of the plan'); name.addEventListener('change', () => edit((x) => { x.name = name.value.trim() || x.name; }));
   const ask = draft.asked ? [panel('Changes that were not saved', el('p', 'lead', 'You changed this plan before and did not save it.'), form(push('btn main slim', 'Go on with them', () => { const k = draft.asked; draft.asked = null; edit((x) => { for (const q in x) delete x[q]; Object.assign(x, k); }, true); }), push('btn slim', 'Throw them away', () => { draft.asked = null; memo.set('draft', ''); paintDraft(); })))] : [];
-  return [el('h2', '', draft.unsaved ? 'New plan' : 'Change the plan'), ...ask, weeksPanel(name), daysPanel(), bonusPanel()];
+  return [el('h2', '', draft.unsaved ? 'New plan' : 'Change the plan'), ...ask, weeksPanel(name), daysPanel(), bonusPanel(), ...(draft.unsaved ? [] : [versionsPart()])];
+}
+const keepVersion = (id, doc) => store.online.keep(id + '-' + Date.now(), { plan: id, at: new Date().toISOString(), doc }).catch(() => {}); // the new plan is saved already, so nothing waits for this
+const timeWords = (iso) => new Date(iso).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function versionsPart() {
+  return panel('Earlier versions', more('Show them', () => {
+    const list = el('ul', 'rows'), say = el('p', 'quiet', 'Loading'), id = draft.id;
+    store.online.kept(id).then((all) => { const l = all.filter((v) => v.doc && okPlan(v.doc)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30); say.textContent = l.length ? '' : 'None yet. Each time you save, the plan as it was before is kept here.'; say.hidden = !!l.length;
+      list.append(...l.map((v) => parentRow('Until ' + timeWords(v.at), v.doc.name + ': ' + many(v.doc.weeks, 'week') + ', ' + many(Object.keys(v.doc.moves).length, 'exercise'), push('btn slim', 'Bring back', () => { edit((x) => { for (const k in x) if (k !== 'id') delete x[k]; Object.assign(x, copyOf(v.doc)); }, true); scrollTo(0, main.offsetTop); })))); }, () => { say.textContent = 'They could not be loaded. Check the internet.'; });
+    return [say, list];
+  }));
 }
 function weeksPanel(name) {
   const p = draft.plan, tests = chipRow('Test weeks', ...everyWeek(p).map((w) => toggle(String(w), p.tests.includes(w), (on) => edit((x) => setTest(x, w, on), true))));
@@ -81,7 +92,7 @@ function daysPanel() {
   const p = draft.plan, w = draft.week, d = draft.day, kind = kindOf(p, d, w), day = p.days[d], nav = el('nav', 'days still'); nav.setAttribute('aria-label', 'Days');
   nav.append(...WEEK.map((x) => { const k = kindOf(p, x, w), b = push(k, undefined, () => { draft.day = x; paintDraft(); }); b.append(tabOf(x), el('span', '', k === 'home' ? String(p.days[x] ? p.days[x].items.filter((i) => inWeek(i, w)).length : 0) : k === 'club' ? 'Club' : 'Off')); if (x === d) b.setAttribute('aria-current', 'true'); b.setAttribute('aria-label', DAYS[x] + ', ' + KIND[k]); return b; }));
   const from = options(everyWeek(p).map((k) => [k, k === 1 ? 'Week 1, so in all weeks' : 'Week ' + k]), w, 'Changes count from', (v) => { draft.week = +v; paintDraft(); });
-  const kinds = chipRow('Kind of day', ...Object.entries(KIND).map(([k, t]) => toggle(t, k === kind, () => edit((x) => { const now = x.week[d] || 'off', s = setFrom(typeof now === 'string' ? { 1: now } : now, w, k), keys = Object.keys(s); x.week[d] = keys.length === 1 && keys[0] === '1' ? s[1] : s; if (k === 'home' && !x.days[d]) x.days[d] = newDay(); }, true))));
+  const kinds = chipRow('Kind of day', ...Object.entries(KIND).map(([k, t]) => toggle(t, k === kind, () => edit((x) => { setKind(x, d, w, k); if (k === 'home' && !x.days[d]) x.days[d] = newDay(); }, true))));
   const out = [LABEL('Changes count from', from, ...(draft.begun ? [el('span', 'quiet', 'A day that was started keeps its exercises.')] : [])), nav, el('h4', 'gap', DAYS[d]), kinds]; if (kind !== 'home' || !day) return panel('Days', ...out);
   const title = textField(day.title || '', 'Name of the day'); title.placeholder = 'like strong core'; title.addEventListener('change', () => edit((x) => { x.days[d].title = title.value.trim(); }));
   const sum = el('p', 'meta'), step = (k, name, min, max, unit, by) => LABEL(name, numberField(since(day[k], w, k === 'rest' ? 30 : 2), name, min, max, (n) => edit((x) => { x.days[d][k] = setFrom(x.days[d][k], w, n); }), by), ...(unit ? [el('span', '', unit)] : []), stepsNote(day[k], w, unit ? ' ' + unit : ''));
@@ -89,7 +100,8 @@ function daysPanel() {
   const list = el('ol', 'plan-list'), items = day.items.filter((x) => inWeek(x, w)); list.append(...items.map((x, i) => moveRow(d, x, i, items)));
   const later = day.items.filter((x) => (x.from || 1) > w && !items.some((y) => y.id === x.id)); if (later.length) list.append(el('li', 'quiet', 'Later: ' + later.map((x) => cardOf(x.id).name + ' from week ' + x.from).join(', ')));
   out.push(LABEL('Name of the day', title), step('rounds', 'Rounds', 1, 10), ...(p.tests.length ? [LABEL('Rounds after a test', numberField(day.testRounds === undefined ? 1 : day.testRounds, 'Rounds after a test', 0, 10, (n) => edit((x) => { x.days[d].testRounds = n; })))] : []), step('rest', 'Rest after each exercise', 0, 300, 'seconds', 5), LABEL('Stars for the whole day', numberField(day.full || 0, 'Stars for the whole day', 0, 100, (n) => edit((x) => { x.days[d].full = n; }))), warmPart(d),
-    el('h4', 'gap', 'Exercises'), sum, list, form(push('btn main', 'Add exercises', () => openSub({ what: 'add' }))));
+    el('h4', 'gap', 'Exercises'), sum, list, form(push('btn main', 'Add exercises', () => openSub({ what: 'add' }))),
+    LABEL('Copy this day to', options([['', 'Choose a day'], ...WEEK.filter((x) => x !== d).map((x) => [x, DAYS[x] + (homeIn(p, x, w) ? ', in place of its exercises' : '')])], '', 'Copy this day to', (t) => { if (!t) return; draft.day = t; edit((x) => { x.days[t] = copyOf(x.days[d]); setKind(x, t, w, 'home'); }, true); })));
   return panel('Days', ...out);
 }
 function warmPart(d) {
@@ -137,8 +149,26 @@ const SUBS = {
   },
   add() {
     const d = draft.day, w = draft.week, out = collection((id, c, body) => {
-      const b = push('btn slim'), paint = () => { const on = draft.plan.days[d].items.some((x) => x.id === id && inWeek(x, w)); b.textContent = on ? 'Added' : 'Add'; b.classList.toggle('main', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', (on ? 'Take away ' : 'Add ') + c.name); }; b.addEventListener('click', () => { const on = draft.plan.days[d].items.some((x) => x.id === id && inWeek(x, w)); edit((x) => (on ? dropMove : addMove)(x, d, id, w)); paint(); }); paint(); return b; });
-    return [push('btn', 'Back to the days', closeSub), el('h2', 'gap', 'Add to ' + DAYS[d]), el('p', 'meta', w > 1 ? 'From week ' + w + ' on' : ''), out, push('btn main gap', 'Done', closeSub)];
+      const b = push('btn slim'), paint = () => { const on = draft.plan.days[d].items.some((x) => x.id === id && inWeek(x, w)); b.textContent = on ? 'Added' : 'Add'; b.classList.toggle('main', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', (on ? 'Take away ' : 'Add ') + c.name); }; b.addEventListener('click', () => { const on = draft.plan.days[d].items.some((x) => x.id === id && inWeek(x, w)); edit((x) => (on ? dropMove : addMove)(x, d, id, w)); paint(); }); paint(); if (!c.own) return b; const two = el('span', 'acts'); two.append(b, push('btn slim', 'Change', () => openSub({ what: 'own', id }))); return two; });
+    return [push('btn', 'Back to the days', closeSub), el('h2', 'gap', 'Add to ' + DAYS[d]), el('p', 'meta', w > 1 ? 'From week ' + w + ' on' : ''), form(push('btn', 'Make your own exercise', () => openSub({ what: 'own' }))), out, push('btn main gap', 'Done', closeSub)];
   }
+};
+/* an exercise of your own: words, numbers and a link to a video. It is saved by itself, so every plan can use it */
+const UNITS = { seconds: ['seconds', 1], times: ['times', 3], minutes: ['minutes', 60], meters: ['meters', 1] };
+SUBS.own = () => {
+  const old = draft.sub.id ? store.cards[draft.sub.id] : null, s = old ? old.forms.full.s : '# times', now = { unit: Object.keys(UNITS).find((u) => s.includes(u)) || 'times', side: (/each (side|leg|arm|hand)/.exec(s) || ['', ''])[1], group: old ? old.group : browseGroup || 'core' };
+  const text = (k, label, hint) => { const i = el(k === 'name' || k === 'video' || k === 'gear' ? 'input' : 'textarea', 'line'); i.maxLength = k === 'name' ? 40 : 300; i.value = old && old[k] || ''; i.placeholder = hint || ''; i.setAttribute('aria-label', label); return [k, i, LABEL(label, i)]; };
+  const texts = [text('name', 'Name'), text('start', 'How to start', 'Stand tall, arms down.'), text('cue', 'Do it right'), text('miss', 'Watch out'), text('why', 'What it trains'), text('gear', 'Equipment', 'mat, ball'), text('video', 'Link to a video', 'https://')], n = (v, name) => plainNumber(v, name, 0, 9999, () => {});
+  const a = n(old ? old.forms.full.n[0] : 10, 'First number'), b = n(old ? old.forms.full.n.at(-1) : 15, 'Last number'), goal = old && old.test ? old.test.full.n : null, ga = n(goal ? goal[0] : 15, 'First goal'), gb = n(goal ? goal.at(-1) : 25, 'Last goal'), how = text('how', 'How to test', 'Stop when your foot touches down.'), test = options([['', 'No test'], ['yes', 'With a test']], goal ? 'yes' : '', 'Test', () => show()), say = el('p', 'quiet'), tests = el('div'); say.setAttribute('role', 'status');
+  const unit = options(Object.keys(UNITS).map((u) => [u, capital(u)]), now.unit, 'Counted in', () => {}), side = options([['', 'In all'], ['side', 'Each side'], ['leg', 'Each leg'], ['arm', 'Each arm'], ['hand', 'Each hand']], now.side, 'In all or each side', () => {}), group = options(Object.entries(GROUPS), now.group, 'Group', () => {}), show = () => { tests.hidden = !test.value; };
+  const pair = (label, x, y) => { const l = el('div', 'finish'); l.append(x, el('span', 'label', 'to'), y); return LABEL(label, l); }; tests.append(pair('Goals, from the first test to the last', ga, gb), how[2]); show();
+  const back = () => openSub({ what: 'add' }), keep = push('btn main', old ? 'Save exercise' : 'Save and add', async () => {
+    const get = Object.fromEntries([...texts, how].map(([k, i]) => [k, i.value.trim()])); if (!get.name) { say.textContent = 'Give it a name.'; return; } if (get.video && !isLink(get.video)) { say.textContent = 'The link has to start with https://'; return; } if (!isOpen()) return store.change();
+    const [word, pace] = UNITS[unit.value], dose = '# ' + word + (side.value ? ' each ' + side.value : ''), c = { name: get.name, own: true, at: old ? old.at || '' : new Date().toISOString(), group: group.value, gear: get.gear.toLowerCase(), pace: [pace * (side.value ? 2 : 1)], forms: { full: { s: dose, n: [+a.value, +b.value] }, easy: { n: Math.max(1, Math.round(+a.value * .6)) } } };
+    if (test.value) { c.test = { full: { s: dose, n: [+ga.value, +gb.value] } }; if (get.how) c.how = get.how; } for (const k of ['start', 'cue', 'miss', 'why', 'video']) if (get[k]) c[k] = get[k]; const id = draft.sub.id || newId();
+    if (!await save('move-' + id, c)) { say.textContent = 'Not saved. Try again.'; return; } browseWords = ''; browseGroup = ''; if (!old) edit((x) => addMove(x, draft.day, id, draft.week)); back();
+  });
+  const row = el('div', 'finish gap'); row.append(keep, push('btn', 'Cancel', back), ...(old ? [sureButton('Remove', 'Take it out of the collection?', async () => { await save('move-' + draft.sub.id, { ...plain(old), gone: true }); back(); }, 'btn')] : []), say);
+  return [el('h2', '', old ? 'Change the exercise' : 'Your own exercise'), panel('What it is', texts[0][2], LABEL('Group', group), ...texts.slice(1).map((t) => t[2])), panel('How much', LABEL('Counted in', unit, side), pair('From the first week to the last', a, b), LABEL('Test', test), tests), row];
 };
 const hardFrom = (steps) => { const e = Object.entries(steps || {}).find(([, v]) => v === 'hard'); return e ? e[0] : ''; };

@@ -42,9 +42,9 @@ const end = (p) => p.end().replace(/ exercises done\.$/, ''), tap = (p, t, what)
 
   // the stars box, the tabs and the words
   p = await open(); const box = () => p.q('.earned'), said = () => [p.text(p.q('.count', box())), p.qa('.bar i', box()).map((i) => i.style.flexGrow + ':' + i.style.getPropertyValue('--full')).join(' '), p.qa('li', box()).map(p.text)];
-  await p.week(1); await p.day(1); eq('a confirmed day shows its cards as done, without Undo', [...new Set(p.qa('.move h4').map((x) => rounds(p, x.textContent)))], ['x All done! card done']); await p.day(4); eq('stars of a test week', said(), ['10 of 50 stars this week', '10:100% 10:0% 10:0% 10:0% 10:0%', ['1 each exercise', '10 a whole day', '10 all 3 sessions', '10 every test done']]);
+  await p.week(1); await p.day(1); eq('a confirmed day shows its cards as done, without Undo', [...new Set(p.qa('.move h4').map((x) => rounds(p, x.textContent)))], ['x All done! card done']); await p.day(4); eq('stars of a test week', said(), ['10 of 50 stars this week', '10:100% 10:0% 10:0% 10:0% 10:0%', ['1 each exercise', '10 a whole day', '+10 all 3 sessions', '+10 every test done']]);
   eq('one day stands out, a finished one has a checkmark', p.qa('.days button').map((x) => x.textContent + (x.querySelector('svg') ? '+check' : '') + (x.getAttribute('aria-current') ? '*' : '')), ['MonClub', 'Tue+check', 'WedClub', 'ThuClub', 'FriTest*', 'SatOff', 'SunTest']); eq('before you start', p.qa('li', p.panel('Before you start')).map(p.text)[0], 'You needMat, wall, gym mat, ball and timer.');
-  await p.week(2); eq('stars of a normal week', said().slice(1), ['10:0% 10:0% 10:0% 10:0%', ['1 each exercise', '10 a whole day', '10 all 3 sessions']]);
+  await p.week(2); eq('stars of a normal week', said().slice(1), ['10:0% 10:0% 10:0% 10:0%', ['1 each exercise', '10 a whole day', '+10 all 3 sessions']]);
   { const got = new Set(), MIN = {}; for (const w of [1, 4, 8, 12]) { await p.week(w); for (const i of [1, 4, 6]) { await p.day(i); got.add(p.qa('.todo')[1].textContent.replace(/Rest \d+ seconds/, 'Rest # seconds')); got.add([...new Set(p.qa('.move .label').map((x) => x.textContent))].join()); got.add(/round [12]\b|test only/i.test(p.main())); } } eq('test weeks: the test and 1 round', [...got], ['Test Rest 1 minute after eachThen 1 round Rest # seconds after each', 'Test,1 round', false]); }
 
   // users

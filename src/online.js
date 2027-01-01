@@ -1,11 +1,11 @@
 // The only part that uses Firebase: bundled to site/online.js by build.js
 import { initializeApp } from 'firebase/app';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, deleteField, connectFirestoreEmulator } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, deleteField, getDocs, query, where, connectFirestoreEmulator } from 'firebase/firestore';
 const part = (v) => { // only what changes: null takes a field away. An empty part would wipe what is there, so it is left out
   const o = {}; for (const [k, x] of Object.entries(v)) { const y = x === null ? deleteField() : x && typeof x === 'object' && !Array.isArray(x) ? part(x) : x; if (y !== undefined) o[k] = y; }
   return Object.keys(o).length ? o : undefined;
 };
-// key: the long word in the private link. Everything of the family is under family/<key>: book is what the page saves, saved is what an older version of the page saved. That part is only read.
+// key: the long word in the private link. Everything of the family is under family/<key>: book is what the page saves, versions are plans as they were before a change, saved is what an older version of the page saved. That part is only read.
 window.connectOnline = (config, key) => {
   const db = initializeFirestore(initializeApp(config), { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   if (config.emulator) connectFirestoreEmulator(db, '127.0.0.1', config.emulator);
@@ -18,6 +18,8 @@ window.connectOnline = (config, key) => {
     },
     set: (id, value) => setDoc(doc(book, id), value), // all three settle only when the server has answered
     amend: (id, change) => setDoc(doc(book, id), part(change) || {}, { merge: true }),
-    remove: (id) => deleteDoc(doc(book, id))
+    remove: (id) => deleteDoc(doc(book, id)),
+    keep: (id, value) => setDoc(doc(at('versions'), id), value),
+    kept: async (plan) => (await getDocs(query(at('versions'), where('plan', '==', plan)))).docs.map((d) => d.data()) // asked for only when a parent wants to see them
   };
 };

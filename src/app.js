@@ -99,7 +99,7 @@ function card(id, i, w, d, now) {
   const e = cardOf(id), li = el('li', 'move'), body = el('div', 'body'), test = !!now().goal, tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
   const top = el('div'), next = el('div', 'next'), dose = el('p', 'dose'), same = el('p', 'quiet', 'The same as before, until your next test.'), words = el('div'), start = el('span'), other = el('span'), otherTip = tip('Start:', other), rounds = roundsRow(id, w, d, li, now), after = now(0).rounds;
   let shown = '', extra = '';
-  body.append(el('h4', '', (i + 1) + '. ' + e.name));
+  body.append(el('h4', '', (i + 1) + '. ' + e.name)); if (new Set(now(0).list.map((m) => m.stars)).size > 1) { const s = el('p', 'worth'); s.innerHTML = STAR; s.append(many(now().stars || 0, 'star')); body.append(s); } // only when the exercises of the day give different stars
   if (test) { words.append(el('p', 'label', many(after, 'round')), dose, otherTip); if (after) next.append(words); body.append(testBox(id, w, d, now), next); } else body.append(dose, same);
   onMarks(() => {
     const m = now(), a = m.no && marksOf(recNow(w, d), id).t === 'no' ? m.no : m.round, mv = test ? m.goal.mv : a.mv, second = test && after && a.mv !== mv ? a.mv : '';
@@ -170,7 +170,7 @@ function weekStars(w) { // the stars of this week: how many of how many, a bar w
     const parts = [...s.list.map((d, i) => [stateOf(recOf(days, w, d)) === 'ok' ? dayStars(recOf(days, w, d).gave) : 0, most.list[i]]), [s.week, most.week], [s.tests, most.tests]].map(([a, b]) => [a, Math.max(a, b)]).filter(([, b]) => b), n = parts.reduce((a, p) => a + p[0], 0), all = parts.reduce((a, p) => a + p[1], 0), text = n + ' of ' + many(all, 'star');
     say.textContent = text + ' this week'; bar.setAttribute('aria-valuenow', n); bar.setAttribute('aria-valuemax', all); bar.setAttribute('aria-valuetext', text); box.hidden = !all;
     bar.replaceChildren(...parts.map(([a, b]) => { const i = el('i', a ? 'on' : ''); i.style.flexGrow = b; i.style.setProperty('--full', Math.round(100 * a / b) + '%'); return i; }));
-    list.replaceChildren(...[].concat(each.some(Boolean) ? line(span(each), 'each exercise') : [], full ? line(span(most.list), 'a whole day') : [], plan.bonus.passed && most.tests !== undefined && isTest(plan, w) ? line(plan.bonus.passed, 'each passed test') : [], most.week ? line(most.week, 'all ' + many(s.list.length, 'session')) : [], most.tests ? line(most.tests, 'every test done') : []));
+    list.replaceChildren(...[].concat(each.some(Boolean) ? line(span(each), 'each exercise') : [], full ? line(span(most.list), 'a whole day') : [], plan.bonus.passed && most.tests !== undefined && isTest(plan, w) ? line('+' + plan.bonus.passed, 'each passed test') : [], most.week ? line('+' + most.week, 'all ' + many(s.list.length, 'session')) : [], most.tests ? line('+' + most.tests, 'every test done') : []));
   });
   box.append(head, bar, list); return box;
 }

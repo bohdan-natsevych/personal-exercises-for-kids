@@ -9,7 +9,7 @@ function okPlan(p) { // a plan that is not whole would break the page, so it is 
     && Object.values(p.moves).every((m) => isMap(m) && Array.isArray(m.n) && m.n.length > 0 && m.n.every(num) && (!m.test || Object.values(m.test).every(num)))
     && Object.entries(p.days).every(([d, x]) => d in DAYS && isMap(x) && Array.isArray(x.items) && x.items.every((i) => isMap(i) && i.id in p.moves) && (!x.warm || (Array.isArray(x.warm.list) && x.warm.list.every((i) => i.id in WARM))));
 }
-const okCard = (c) => typeof c.name === 'string' && c.group in GROUPS && Array.isArray(c.pace) && isMap(c.forms) && isMap(c.forms.full) && typeof c.forms.full.s === 'string' && Array.isArray(c.forms.full.n);
+const okCard = (c) => typeof c.name === 'string' && c.group in GROUPS && Array.isArray(c.pace) && isMap(c.forms) && isMap(c.forms.full) && typeof c.forms.full.s === 'string' && Array.isArray(c.forms.full.n) && (!c.test || (isMap(c.test.full) && typeof c.test.full.s === 'string' && Array.isArray(c.test.full.n)));
 const KINDS = [[/^user-[a-z0-9]+$/, (v) => typeof v.name === 'string'], [/^plan-[a-z0-9]+$/, okPlan], [/^move-[a-z0-9]+$/, okCard], [DAY_ID, (v) => (!v.moves || isMap(v.moves)) && (v.ok !== 'yes' || (isMap(v.gave) && Array.isArray(v.gave.days))) && (!v.copy || Array.isArray(v.copy.list))],
   [/^paid-[a-z0-9]+$/, (v) => isMap(v.items) && Object.values(v.items).every(num) && num(v.cents) && num(v.stars) && typeof v.at === 'string'], [/^rate$/, (v) => num(v.cents) && v.cents > 0], [/^pin$/, (v) => typeof v.salt === 'string' && typeof v.hash === 'string']];
 const okIn = (kinds) => (k, v) => isMap(v) && kinds.some(([re, ok]) => re.test(k) && ok(v)), okDoc = okIn(KINDS), okOld = okIn(OLD_KINDS);
@@ -19,7 +19,7 @@ function take({ saved, book }) {
   const old = only(saved, okOld), o = only(book, okDoc), named = (kind) => Object.entries(o).filter(([k]) => k.startsWith(kind + '-')).map(([k, v]) => ({ ...v, id: k.slice(kind.length + 1) })), byAge = (a, b) => (a.at || '').localeCompare(b.at || '');
   store.book = o; store.marks = Object.fromEntries(Object.entries(old).filter(([, v]) => typeof v.value === 'string').map(([k, v]) => [k, v.value]));
   store.cards = Object.fromEntries(named('move').map((c) => [c.id, c]));
-  const first = { id: 'first', user: 'first', ...FIRST }, known = (p) => ({ ...p, days: Object.fromEntries(Object.entries(p.days).map(([d, x]) => [d, { ...x, items: x.items.filter((i) => cardOf(i.id)) }])) }); // an exercise that is gone is left out
+  const first = { id: 'first', user: 'first', ...FIRST }, known = (p) => ({ ...p, moves: Object.fromEntries(Object.entries(p.moves).filter(([id]) => cardOf(id))), days: Object.fromEntries(Object.entries(p.days).map(([d, x]) => [d, { ...x, items: x.items.filter((i) => cardOf(i.id)) }])) }); // an exercise that is gone is left out
   store.users = [{ id: 'first', name: 'Gymnast' }, ...named('user').sort(byAge)].filter((u, i, all) => i || !all.some((x, k) => k && x.id === u.id)); // the first user and the first plan are there without being saved
   store.plans = [first, ...named('plan').sort(byAge).map(known)].filter((p, i, all) => i || !all.some((x, k) => k && x.id === p.id));
   const key = JSON.stringify(store.marks); if (key !== oldSeen) { oldSeen = key; oldRead = oldDays(store.marks); }

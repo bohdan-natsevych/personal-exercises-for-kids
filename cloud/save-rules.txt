@@ -40,6 +40,11 @@ service cloud.firestore {
       allow read, delete: if true;
       allow create, update: if inBook(id, request.resource.data);
     }
+    // A plan as it was before a change. Only new ones are added.
+    match /family/__KEY__/versions/{id} {
+      allow read: if true;
+      allow create: if id.matches('[a-z0-9]{4,20}-[0-9]{10,16}') && request.resource.data.keys().hasOnly(['plan', 'at', 'doc']) && short(request.resource.data.plan, 20) && short(request.resource.data.at, 40) && request.resource.data.doc is map;
+    }
     // Always empty. Publishing asks for it to see whether these exact rules are the ones in use.
     match /rules/__MARK__ {
       allow get: if true;

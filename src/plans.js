@@ -15,7 +15,7 @@ const everyWeek = (plan) => Array.from({ length: plan.weeks }, (_, i) => i + 1);
 const homeDays = (plan, w) => WEEK.filter((d) => w ? homeIn(plan, d, w) : everyWeek(plan).some((x) => homeIn(plan, d, x))); // in that week or at all
 const daysWith = (plan, id, w) => homeDays(plan, w).filter((d) => plan.days[d].items.some((x) => x.id === id && inWeek(x, w)));
 const startOf = (plan, id) => everyWeek(plan).find((w) => daysWith(plan, id, w).length) || 1; // its first week on any day
-const testsOf = (plan, id) => plan.tests.filter((w) => (plan.moves[id].test || {})[w] !== undefined && daysWith(plan, id, w).length).sort((a, b) => a - b);
+const testsOf = (plan, id) => !cardOf(id).test ? [] : plan.tests.filter((w) => (plan.moves[id].test || {})[w] !== undefined && daysWith(plan, id, w).length).sort((a, b) => a - b);
 function dose(id, form, n) { const c = cardOf(id), full = c.forms.full, x = c.forms[form] || full, out = { n, form, text: (x.s || full.s).replaceAll('#', n), mv: x.mv || full.mv || id }; if (x.start) out.start = x.start; return out; }
 function goalOf(id, form, n) { const c = cardOf(id), full = c.test.full, x = c.test[form] || full; return { n, text: x.s.replaceAll('#', n), mv: x.mv || c.forms.full.mv || id, less: full.n[0] > full.n[1] }; } // less: a smaller number is better, like cm to the floor
 
