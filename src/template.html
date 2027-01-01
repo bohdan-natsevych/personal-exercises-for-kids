@@ -174,14 +174,15 @@ ul.steps li::before{content:"\2022"}
 .end.yay .btn{background:#0d3138;color:#fff;border-color:#0d3138}
 .field{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .field>.label{flex:1 0 100%}
-.stepper{display:inline-flex;gap:6px;align-items:center}
-.stepper button{width:48px;min-height:48px;border:2px solid var(--teal);border-radius:16px;background:var(--card);color:var(--teal);font-size:24px}
-.stepper input.pin{width:76px;min-height:48px;padding:0 4px;text-align:center}
+.stepper{display:inline-flex;gap:5px;align-items:center}
+.stepper button{width:44px;min-height:48px;border:2px solid var(--teal);border-radius:16px;background:var(--card);color:var(--teal);font-size:24px}
+.stepper input.pin{width:54px;min-height:48px;padding:0 4px;text-align:center}
 input.pin.slim{width:76px;min-height:46px;padding:0 4px;text-align:center}
 .chip{min-height:44px;min-width:44px}
 .chips.wrap-on{flex-wrap:wrap;margin:0;padding:0;overflow:visible}
 .days.still{position:static;background:transparent;margin:16px 0 0;padding:0 0 14px}
-.days.still .home{background:var(--card)}
+.days.still .home:not([aria-current]){background:var(--card)}
+.fields{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));align-items:start}
 .plan-list{list-style:none;margin:12px 0 0;padding:0}
 .plan-list li{padding:12px 0;border-top:2px solid var(--floor);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
 .plan-list li>span:first-child{flex:1 1 220px}

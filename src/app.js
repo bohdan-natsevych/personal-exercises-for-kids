@@ -36,7 +36,7 @@ document.getElementById('parents').addEventListener('click', () => goParent());
 const giveOf = (p, w, d) => { const days = store.days[p.id] || {}; return giveFor(p, dayOf(p, days, w, d), recOf(days, w, d), w); };
 const waitingIn = (p) => Object.keys(store.days[p.id] || {}).filter((k) => stateOf(store.days[p.id][k]) === 'wait').map((k) => k.split('-')).map(([w, d]) => [+w, d]).sort((a, b) => a[0] - b[0] || WEEK.indexOf(a[1]) - WEEK.indexOf(b[1]));
 function paintTop() {
-  const days = daysNow();
+  const days = daysNow(); weeksBox.hidden = place !== 'plan'; // the weeks are for the plan on the page, not for the parent area
   for (const [b, s, w] of weekButtons) {
     const st = weekOf(plan, days, w), n = st.list.length, test = isTest(plan, w); b.classList.toggle('done', st.settled);
     s.textContent = st.settled ? 'Done' : st.sent ? st.sent + ' of ' + n : test ? 'Test' : ''; s.hidden = !s.textContent;
