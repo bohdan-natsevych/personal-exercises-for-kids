@@ -59,16 +59,19 @@ function picture(mv, c, small, name) { if (M[mv]) return player(mv, name || c.na
 
 /* one test: goal, how, passed or not yet, and the number for who wants to save it */
 const locked = (w, d) => !canMark() || !['open', 'back'].includes(stateNow(w, d)); // a session that was sent or confirmed stays as it is
-function bestBefore(id, w, less) { const all = Object.entries(daysNow()).filter(([k]) => +k.split('-')[0] < w).map(([, r]) => marksOf(r, id).n).filter(num); return all.length ? (less ? Math.min : Math.max)(...all) : null; }
+function bestBefore(id, w, goal) { // only from tests of the same kind: seconds and repeats are not compared
+  const kind = (g) => (g && g.text || '').replace(/\d+/g, '#'), same = (r) => { const m = r.copy && r.copy.list.find((x) => x.id === id); return m && kind(m.goal) === kind(goal); };
+  const all = Object.entries(daysNow()).filter(([k, r]) => +k.split('-')[0] < w && same(r)).map(([, r]) => marksOf(r, id).n).filter(num); return all.length ? (goal.less ? Math.min : Math.max)(...all) : null;
+}
 function testBox(id, w, d, now) {
-  const e = cardOf(id), box = el('div', 'test'), goal = el('p', 'dose'), two = el('div', 'two'), say = el('p', 'quiet'), set = (v) => markDay(plan, w, d, { moves: { [id]: v } }), is = () => marksOf(recNow(w, d), id);
+  const e = cardOf(id), box = el('div', 'test'), goal = el('p', 'dose'), two = el('div', 'two'), say = el('p', 'quiet'), how = el('p'), set = (v) => markDay(plan, w, d, { moves: { [id]: v } }), is = () => marksOf(recNow(w, d), id);
   const tap = (v) => () => { if (!locked(w, d)) set({ t: is().t === v ? null : v, n: null }); }, yes = push('yes', 'Passed', tap('yes')), no = push('no', 'Not yet', tap('no'));
   const got = el('label', 'got', 'Your number (optional)'), i = el('input', 'pin'), best = el('span', 'quiet'); i.type = 'text'; i.inputMode = 'numeric'; i.autocomplete = 'off'; i.maxLength = 4; got.append(i); i.setAttribute('aria-label', 'Your number, ' + e.name);
   i.addEventListener('change', () => { const n = parseInt(i.value, 10), g = now().goal; if (locked(w, d) || !(n >= 0)) { i.value = is().n === undefined ? '' : is().n; if (!locked(w, d)) set({ n: null }); return; } set({ n, t: (g.less ? n <= g.n : n >= g.n) ? 'yes' : 'no' }); });
-  say.setAttribute('role', 'status'); two.append(yes, no); box.append(el('p', 'label', 'Test'), goal, el('p', '', e.how), two, got, best, say);
+  say.setAttribute('role', 'status'); two.append(yes, no); box.append(el('p', 'label', 'Test'), goal, how, two, got, best, say);
   onMarks(() => {
-    const g = now().goal || {}, r = is(), m = r.t, off = locked(w, d), tests = testsOf(plan, id), last = tests.at(-1) === w, b = bestBefore(id, w, g.less);
-    goal.textContent = g.text; yes.setAttribute('aria-pressed', m === 'yes'); no.setAttribute('aria-pressed', m === 'no'); yes.disabled = no.disabled = i.disabled = off; if (document.activeElement !== i) i.value = r.n === undefined ? '' : r.n;
+    const g = now().goal || {}, r = is(), m = r.t, off = locked(w, d), tests = testsOf(plan, id), last = tests.at(-1) === w, b = bestBefore(id, w, g);
+    goal.textContent = g.text; how.textContent = now().how || e.how || ''; how.hidden = !how.textContent; yes.setAttribute('aria-pressed', m === 'yes'); no.setAttribute('aria-pressed', m === 'no'); yes.disabled = no.disabled = i.disabled = off; if (document.activeElement !== i) i.value = r.n === undefined ? '' : r.n;
     best.textContent = b === null ? '' : 'Best before: ' + b; best.hidden = b === null;
     say.textContent = m === 'yes' ? (last ? 'Well done!' : now().no ? 'Good start!' : 'You move up a step.') : m === 'no' ? (now().no ? 'That is fine. You start with easier numbers.' : last || !plan.hold ? 'That is fine. Keep practicing this one.' : 'That is fine. Your numbers stay the same until the next test.') : now().again ? 'The same goal as last time.' : '';
   });

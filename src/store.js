@@ -6,7 +6,7 @@ const store = { marks: {}, book: {}, cards: {}, users: [], plans: [], days: {}, 
 const copyOf = (x) => JSON.parse(JSON.stringify(x)), num = (x) => typeof x === 'number' && isFinite(x) && x >= 0, intIn = (x, a, b) => Number.isInteger(x) && x >= a && x <= b, isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x), DAY_ID = /^day-([a-z0-9]+)-(\d+)-(mon|tue|wed|thu|fri|sat|sun)$/;
 function okPlan(p) { // a plan that is not whole would break the page, so it is left out
   return typeof p.name === 'string' && typeof p.user === 'string' && intIn(p.weeks, 1, 52) && Array.isArray(p.tests) && p.tests.every((w) => intIn(w, 1, 52)) && isMap(p.week) && isMap(p.bonus) && isMap(p.days) && isMap(p.moves)
-    && Object.values(p.moves).every((m) => isMap(m) && Array.isArray(m.n) && m.n.length > 0 && m.n.every(num) && (!m.test || Object.values(m.test).every(num)))
+    && Object.values(p.moves).every((m) => isMap(m) && Array.isArray(m.n) && m.n.length > 0 && m.n.every(num) && (!m.test || Object.values(m.test).every(num)) && okAs(m.as) && okAs(m.testAs))
     && Object.entries(p.days).every(([d, x]) => d in DAYS && isMap(x) && Array.isArray(x.items) && x.items.every((i) => isMap(i) && i.id in p.moves) && (!x.warm || (Array.isArray(x.warm.list) && x.warm.list.every((i) => i.id in WARM))));
 }
 const okCard = (c) => typeof c.name === 'string' && c.group in GROUPS && Array.isArray(c.pace) && isMap(c.forms) && isMap(c.forms.full) && typeof c.forms.full.s === 'string' && Array.isArray(c.forms.full.n) && (!c.test || (isMap(c.test.full) && typeof c.test.full.s === 'string' && Array.isArray(c.test.full.n)));
