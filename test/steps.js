@@ -27,5 +27,5 @@ for (const [id, c] of cards) {
   if (c.db) say(!!P.M[c.db[0]], 'no drawing with a dumbbell');
 }
 check('two cards with the same name', new Set(cards.map(([, c]) => c.name)).size === cards.length); check('a group without cards', Object.keys(P.GROUPS).every((g) => cards.some(([, c]) => c.group === g)));
-for (const [id, e] of Object.entries(EX)) { const c = P.CARDS[id]; check(id + ' is not the same in the collection as it was before there were plans', !!c && ['name', 'start', 'how', 'cue', 'miss', 'why', 'src', 'note'].every((k) => c[k] === e[k]) && JSON.stringify(c.db) === JSON.stringify(e.db)); }
+for (const [id, e] of Object.entries(EX)) { const c = P.CARDS[id]; check(id + ' is not the same in the collection as it was before there were plans', !!c && ['name', 'start', 'how', 'cue', 'miss', 'why', 'src', 'note'].every((k) => (c[k] || '').replace('club coach', 'coach') === (e[k] || '')) && JSON.stringify(c.db) === JSON.stringify(e.db)); }
 console.log('step checks', n, 'failed', bad, '| cards', cards.length, 'still to draw', todo.length); process.exit(bad ? 1 : 0);

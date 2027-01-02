@@ -1,7 +1,12 @@
+// The two people of this page, in all its texts: who makes the plans and confirms the days, and who does the exercises. The coach at the club is always called the club coach.
+const TRAINER = 'trainer', ATHLETE = 'athlete';
+const REWARD = { name: 'reward', give: 'Give reward', given: 'Given' }; // the words for the money
+
 // ---- The collection. Every exercise a plan can use. ----
 // forms: full is the usual version, easy is for a start test that is "not yet", hard comes later in a plan. s: the text, # is the number. n: the first and the last number that fit a 12-week plan.
 //   mv: its drawing, when it is not the one with the name of the exercise. start: its own start position. A part that is not there is the same as in full.
 // test: the same for the goals of the tests, from the first test to the last. Without it the exercise has no test. src: the study or program behind a goal. A goal without it is an estimate.
+// old: not in the collection any more. Plans that have it keep it.
 // pace: seconds for one more of the number, and seconds on top, for the minutes of a day. testPace: the same for the test, when it takes another time. gear: what it needs. db: the drawing with a dumbbell, and how to hold it.
 const GROUPS = { core: 'Core', strength: 'Strength', balance: 'Balance', flex: 'Flexibility', posture: 'Posture and feet', turns: 'Turns', jumps: 'Jumps and landings', coord: 'Coordination', breath: 'Endurance', ball: 'Ball', rope: 'Rope', hoop: 'Hoop' };
 const CARDS = {
@@ -100,7 +105,7 @@ const CARDS = {
     test: { full: { s: '# seconds each leg', n: [5, 17] } },
     start: 'Stand on one flat foot, arms out to the sides. Other knee out to the side, toes at the standing knee.',
     how: 'No wall. Start the clock when your hand lets go. Best of 3 tries.', cue: 'Make the standing leg straight first, then rise.', miss: 'The heel sinks. Stop there and start a new try.',
-    why: 'The balance itself, as in both routines.', src: 'Rhythmic gymnasts around age 10 held about 11 seconds in a study, and those who qualified for nationals about 17. They trained about 24 hours a week.', note: 'If your coach teaches the knee to the front, do it that way.' },
+    why: 'The balance itself, as in both routines.', src: 'Rhythmic gymnasts around age 10 held about 11 seconds in a study, and those who qualified for nationals about 17. They trained about 24 hours a week.', note: 'If your club coach teaches the knee to the front, do it that way.' },
   arabesque: { group: 'balance', name: 'Low arabesque', gear: '', pace: [2, 6],
     forms: { full: { s: '# seconds each leg', n: [15, 25] }, easy: { n: 10 } },
     test: { full: { s: '# seconds each leg', n: [20, 45] } },
@@ -112,7 +117,7 @@ const CARDS = {
     test: { full: { s: '# of 5 each leg end still', n: [2, 5] } },
     start: 'Stand on one flat foot, arms round in front. Other knee out to the side, toes at the standing knee.',
     how: 'Do 5 on each leg. Count the ones that end still on toes for 2 seconds.', cue: 'Rise first, then turn. Freeze at the end.', miss: 'Turning before you are balanced on your toes.',
-    why: 'One tight shape while you turn.', note: 'Socks or half shoes, on a smooth floor. If your coach turns the other way, do that.' },
+    why: 'One tight shape while you turn.', note: 'Socks or half shoes, on a smooth floor. If your club coach turns the other way, do that.' },
   squatjump: { group: 'jumps', name: 'Squat jump, soft landing', gear: 'gym mat', pace: [5, 20], testPace: [0, 30],
     forms: { full: { s: '5 jumps, hold each landing # seconds', n: [2, 3] }, hard: { name: 'As high as you can', s: '5 jumps as high as you can, hold each landing # seconds', n: [3, 3] }, easy: { name: '3 small jumps', s: '3 small jumps, hold each landing # seconds', n: 2 } },
     test: { full: { s: '# of 5 landings quiet, held 2 seconds', n: [3, 5] }, hard: { s: '# of 5 landings quiet, held 3 seconds', n: [5, 5] } },
@@ -166,7 +171,7 @@ const CARDS = {
     test: { full: { s: '# seconds each leg', n: [15, 30] } },
     start: 'Stand tall, feet side by side, arms a little out to the sides. Put your weight on one foot.',
     how: 'Stop when the toes leave the knee or the standing foot moves. Best of 3 tries.', cue: 'Standing knee straight, hips level.', miss: 'The hip of the lifted leg goes up.',
-    why: 'The position of the balance and the turn, before you go up on your toes.', note: 'If your coach teaches the knee to the front, do it that way.' },
+    why: 'The position of the balance and the turn, before you go up on your toes.', note: 'If your club coach teaches the knee to the front, do it that way.' },
   lowlunge: { group: 'flex', name: 'Low lunge stretch', gear: 'mat', pace: [2, 10],
     forms: { full: { s: '# seconds each side', n: [30, 45] }, easy: { n: 20 } },
     test: { full: { s: '# seconds each side with square hips', n: [30, 60] } },
@@ -184,7 +189,7 @@ const CARDS = {
     test: { full: { s: '# cm or less from the hip to the floor, each side', n: [15, 0] } },
     start: 'Kneel on one knee, front leg straight, both hands on the floor. The hands carry your weight.',
     how: 'Measure from the floor to the hip of the front leg. Hips stay square.', cue: 'Slide slowly. The hands hold you up the whole time.', miss: 'The back hip opens to get lower.',
-    why: 'Splits with your own weight only.', note: 'Ask the coach first. Nobody pushes, and no foot goes up on a block.' },
+    why: 'Splits with your own weight only.', note: 'Ask the club coach first. Nobody pushes, and no foot goes up on a block.' },
   straddle: { group: 'flex', name: 'Straddle sit', gear: 'mat', pace: [1, 5], testPace: [0, 60],
     forms: { full: { s: '# seconds', n: [30, 45] }, easy: { n: 20 } },
     test: { full: { s: '# cm or less from the chest to the floor', n: [30, 10] } },
@@ -225,7 +230,7 @@ const CARDS = {
     test: { full: { s: '# of 5 each leg end still', n: [1, 4] } },
     start: 'One foot in front of the other, knees soft. One arm round in front, the other out to the side.',
     how: 'Do 5 on each leg. Count the full turns that end still on toes.', cue: 'Rise fast, knee to the side, eyes find the spot first.', miss: 'Falling out because the shoulders turn before the hips.',
-    why: 'The basic turn of rhythmic gymnastics.', src: 'A US national test for ages 7 to 9 asks for one full turn like this.', note: 'Socks or half shoes, on a smooth floor. If your coach turns the other way, do that.' },
+    why: 'The basic turn of rhythmic gymnastics.', src: 'A US national test for ages 7 to 9 asks for one full turn like this.', note: 'Socks or half shoes, on a smooth floor. If your club coach turns the other way, do that.' },
   chaines: { group: 'turns', name: 'Chaîné turns', gear: '', pace: [2.4, 6],
     forms: { full: { s: '# turns each way', n: [4, 8] }, easy: { n: 2 } },
     test: { full: { s: '# in a row each way on the line', n: [4, 8] } },
@@ -274,13 +279,13 @@ const CARDS = {
     start: 'Stand tall on the gym mat, elbows bent, light on your feet.',
     how: 'Fast for 20 seconds, slow for 40. Stop when the fast part gets slower.', cue: 'Quick, low steps on the spot. Breathe out long in the slow part.', miss: 'Heavy, loud feet.',
     why: 'Getting your breath back, as in the middle of a routine.', note: 'One round is enough.' },
-  armroll: { group: 'ball', name: 'Ball roll along the arms', gear: 'ball', pace: [5, 5], testPace: [0, 60],
+  armroll: { old: true, group: 'ball', name: 'Ball roll along the arms', gear: 'ball', pace: [5, 5], testPace: [0, 60],
     forms: { full: { s: '# each way', n: [5, 9] }, easy: { n: 3 } },
     test: { full: { s: '# of 5 each way', n: [2, 4] } },
     start: 'Arms out to the sides, a little up at the ends. Ball on one open palm.',
     how: 'Do 5 each way. Count the ones that roll from hand to hand without a bounce.', cue: 'Tip the arms slowly, chest up, head back a little.', miss: 'The elbows bend and the ball jumps.',
     why: 'Rolls over the body.', src: 'A US national test for ages 7 to 9 asks for one good roll each way.' },
-  figure8: { group: 'ball', name: 'Ball figure eight', gear: 'ball', pace: [4],
+  figure8: { old: true, group: 'ball', name: 'Ball figure eight', gear: 'ball', pace: [4],
     forms: { full: { s: '# each hand', n: [5, 10] }, easy: { n: 3 } },
     test: { full: { s: '# in a row each hand', n: [3, 10] } },
     start: 'Ball on one open palm in front of you, elbow soft. Other arm out to the side.',
@@ -292,7 +297,7 @@ const CARDS = {
     start: 'Feet together, rope behind you. Elbows close, hands at your hips.',
     how: 'Count every skip in 1 minute. A stop does not end the test.', cue: 'Turn from the wrists. Small, quiet jumps.', miss: 'Big jumps and turning from the shoulders.',
     why: 'Rhythm, ankles and breath.', src: 'In a study of primary school girls in China, half did 95 or more and a quarter 121 or more.' },
-  runskips: { group: 'rope', name: 'Running skips', gear: 'rope', pace: [1, 5], testPace: [0.6, 5],
+  runskips: { old: true, group: 'rope', name: 'Running skips', gear: 'rope', pace: [1, 5], testPace: [0.6, 5],
     forms: { full: { s: '# seconds', n: [20, 45] }, easy: { n: 10 } },
     test: { full: { s: '# in a row', n: [20, 60] } },
     start: 'One foot in front, rope behind you. Hands at your hips.',
@@ -316,4 +321,17 @@ const CARDS = {
     start: 'Stand tall, hoop upright in one hand beside you, arm straight.',
     how: 'Do 5 with each hand. Count the ones that stay flat in the air and land in the hand.', cue: 'Swing, let go at eye height, catch with a long arm.', miss: 'The hoop wobbles because the wrist turns.',
     why: 'Throws and catches without a stop.', note: 'Keep it low at home. High throws are for the gym.' }
+};
+// The warm-ups, a collection of their own, in the same form. They have no tests, and n is one number.
+const WARM_GROUPS = { heart: 'Getting warm', arms: 'Arms and shoulders', back: 'Back and core', hips: 'Hips and legs', feet: 'Feet and ankles' };
+const WARMS = {
+  jog: { group: 'heart', name: 'Easy jog on the spot', gear: '', pace: [60], forms: { full: { s: '# minutes', n: [1] } } },
+  smalljumps: { group: 'heart', name: 'Small jumps', gear: '', pace: [1], forms: { full: { s: '#', n: [10] } } },
+  armcircles: { group: 'arms', name: 'Arm circles', gear: '', pace: [2.5], forms: { full: { s: '# each way', n: [10] } } },
+  rocks: { group: 'arms', name: 'Rocking over the hands', gear: 'mat', pace: [3], forms: { full: { s: '# slow', n: [10] } } },
+  catcow: { group: 'back', name: 'Cat and cow', gear: 'mat', pace: [5], forms: { full: { s: '# slow', n: [8] } } },
+  swings: { group: 'hips', name: 'Leg swings', gear: '', pace: [3], forms: { full: { s: '# each leg', n: [10] } } },
+  easysquat: { group: 'hips', name: 'Easy squats', gear: '', pace: [3], forms: { full: { s: '#', n: [8] } } },
+  hipopen: { group: 'hips', name: 'Hip openers', gear: 'mat', pace: [8], forms: { full: { s: '# each leg', n: [5] } } },
+  rises: { group: 'feet', name: 'Slow rises', gear: '', pace: [4], forms: { full: { s: '# slow', n: [10] } } }
 };

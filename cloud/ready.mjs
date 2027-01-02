@@ -11,7 +11,7 @@ writeFileSync('site/config.js', 'window.GYM_CONFIG = ' + (editor ? JSON.stringif
 if (preview) {
   const pretend = new URL('pretend-online.js', import.meta.url);
   if (editor) writeFileSync('site/online.js', readFileSync('site/online.js', 'utf8') + ';window.trialOnline = window.connectOnline;\n' + readFileSync(pretend, 'utf8')); else copyFileSync(pretend, 'site/online.js');
-  writeFileSync('site/phone.html', '<!DOCTYPE html><title>The preview as wide as a phone, light and dark</title>' + ['light', 'dark'].map((c) => '<iframe title="Phone, ' + c + '" src="/f/pretendpretendpretend" width="390" height="900" style="color-scheme:' + c + '"></iframe>').join('') + '\n'); // for browsers that cannot be made this narrow or dark
+  writeFileSync('site/phone.html', "<!DOCTYPE html><title>The preview as wide as a phone, light and dark</title><body><script>for (const c of ['light', 'dark']) { const f = document.createElement('iframe'); f.title = 'Phone, ' + c; f.src = '/f/' + (/^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : 'pretendpretendpretend'); f.width = 390; f.height = 900; f.style.colorScheme = c; document.body.append(f); }</script>\n"); // for browsers that cannot be made this narrow or dark. phone.html#examplestarsexamplestars shows the example
 }
 
 if (editor) {

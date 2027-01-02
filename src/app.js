@@ -1,6 +1,9 @@
 let live = [], place = '', week = 0, day = '', user = null, plan = null; // live: what to refresh on the page when something saved changes. place: what the page shows: plan, choose, parent, browse or edit
 const onMarks = (fn) => { live.push(fn); fn(); };
-const more = (title, make) => { const d = el('details'); d.append(el('summary', '', title)); let done = false; d.addEventListener('toggle', () => { if (d.open && !done) { done = true; d.append(...make()); } }); return d; };
+const more = (title, make, open) => { const d = el('details'); d.append(el('summary', '', title)); let done = false; const fill = () => { if (!done) { done = true; d.append(...make()); } }; d.addEventListener('toggle', () => { if (d.open) fill(); }); if (open) { fill(); d.open = true; } return d; };
+const TEXTS = { start: 'Start', cue: 'Do it right', miss: 'Watch out' }; // the texts of a card that fold
+const fold = (key, x) => more(TEXTS[key], () => { const p = el('p'); p.append(x); return [p]; }, !!store.ways[key]); // closed, unless a parent wants it open
+const folds = (list) => { const b = el('div', 'folds'); b.append(...list); return b; }, textsOf = (c, other = {}) => Object.keys(TEXTS).filter((k) => c[k]).map((k) => fold(k, other[k] || c[k]));
 const many = (n, one, other) => n + ' ' + (n === 1 ? one : other || one + 's'), and = (list) => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list.at(-1), capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const memo = { get: (k) => { try { return localStorage.getItem('gym-' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('gym-' + k, v); } catch { /* then this device asks again next time */ } } };
 const STAR = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5l-5.9 3.3 1.3-6.7L2.5 9.5l6.6-.8z" fill="var(--ball)" stroke="var(--ball)" stroke-width="1.5" stroke-linejoin="round"/></svg>';
@@ -12,17 +15,21 @@ const oneOf = (list, key) => list.length === 1 ? list[0] : list.find((x) => x.id
 function pick(stay) { // stay: a plan that is open stays open, also when a parent adds another one meanwhile
   const one = (list, now, key) => (stay && now && list.find((x) => x.id === now.id)) || oneOf(list, key); user = one(here(store.users), user, 'user'); plan = user ? one(plansOf(user.id), plan, 'plan-' + user.id) : null;
 }
-let shown = ''; const sign = () => JSON.stringify([user && user.id, plan]); // what the page was built for
-function home() { pick(); shown = sign(); buildWeeks(); if (!user) chooseUser(); else if (!plan) choosePlan(); else go(currentWeek(plan, daysNow()), ''); }
-function choose(title, lead, list) { // one big button each
-  place = 'choose'; week = 0; day = ''; live = []; clearPlayers(); const box = el('div', 'choose');
+let shown = ''; const sign = () => JSON.stringify([user && user.id, plan, store.ways]); // what the page was built for
+function home() { pick(); shown = sign(); buildWeeks(); if (!here(store.users).length) startHere(); else if (!user) chooseUser(); else if (!plan) choosePlan(); else go(currentWeek(plan, daysNow()), ''); }
+let choosing = false; // is there something to choose, or is the page still empty
+function choose(title, lead, list, first) { // one big button each. first: the way to the trainer's part, when there is nothing yet
+  place = 'choose'; choosing = list.length > 0; week = 0; day = ''; live = []; clearPlayers(); const box = el('div', 'choose');
   for (const [name, sub, run] of list) { const b = push('', undefined, () => { run(); home(); scrollTo(0, 0); }); b.append(el('b', '', name), el('span', '', sub)); box.append(b); }
-  main.replaceChildren(el('h2', '', title), ...(lead ? [el('p', 'lead', lead)] : []), box); paintTop();
+  main.replaceChildren(el('h2', '', title), ...(lead ? [el('p', 'lead', lead)] : []), ...(first && canMark() ? [form(push('btn main', first, () => goParent()))] : []), box); paintTop();
 }
-const chooseUser = () => { user = plan = null; buildWeeks(); choose('Who is training?', '', here(store.users).map((u) => [u.name, many(starsOf(leftFor(u.id)), 'star'), () => memo.set('user', u.id)])); };
+function startHere() { // no athlete yet
+  user = plan = null; buildWeeks(); if (canMark()) choose('Start here', 'Add an ' + ATHLETE + ' first. Then make a plan.', [], 'Add an ' + ATHLETE); else choose({ nolink: 'Open your private link', badlink: 'This link does not work' }[store.mode] || 'Nothing to show', '', []);
+}
+const chooseUser = () => { user = plan = null; buildWeeks(); choose('Who is training?', '', here(store.users).map((u) => [u.name, hasStars() ? many(starsOf(earnedBy(u.id)), 'star') : '', () => memo.set('user', u.id)])); };
 function choosePlan() {
-  const list = plansOf(user.id); plan = null; buildWeeks();
-  choose(list.length ? 'Pick a plan' : 'No plan yet', list.length ? '' : 'A parent can make one. Tap the gear at the top right.', list.map((p) => [p.name, many(p.weeks, 'week') + ', now week ' + currentWeek(p, store.days[p.id] || {}), () => memo.set('plan-' + user.id, p.id)]));
+  const list = plansOf(user.id), gone = store.plans.some((p) => p.user === user.id && p.gone); plan = null; buildWeeks();
+  choose(list.length ? 'Pick a plan' : 'No plan yet', list.length ? '' : 'Make one' + (gone ? ', or bring one back.' : '.'), list.map((p) => [p.name, many(p.weeks, 'week') + ', now week ' + currentWeek(p, store.days[p.id] || {}), () => memo.set('plan-' + user.id, p.id)]), 'Make a plan');
 }
 
 /* the top: the choice, the stars and the weeks */
@@ -31,8 +38,11 @@ function buildWeeks() {
   weekButtons = plan ? everyWeek(plan).map((w) => { const b = push('', undefined, () => go(w, '', true)), s = el('span'); b.append(el('b', '', String(w)), s); b.id = 'pick-' + w; return [b, s, w]; }) : [];
   weeksBox.replaceChildren(...weekButtons.map(([b]) => b)); weeksBox.hidden = !plan;
 }
-document.getElementById('star').innerHTML = STAR;
-document.getElementById('parents').addEventListener('click', () => goParent());
+const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--coin)" stroke="var(--coin-line)" stroke-width="2"/><path d="M15.4 8.9c-.6-1.1-1.8-1.6-3.3-1.6-1.9 0-3.3.9-3.3 2.3 0 3.3 6.8 1.5 6.8 4.9 0 1.5-1.5 2.4-3.5 2.4-1.7 0-3-.6-3.6-1.8M12 5.4v13.2" fill="none" stroke="var(--coin-line)" stroke-width="1.9" stroke-linecap="round"/></svg>';
+function paintSums(box, stars, left) { // all stars so far, and the reward for the ones that had none yet
+  const sum = (cls, icon, big, small) => { const p = el('p', 'total ' + cls), t = el('span'); p.innerHTML = icon; t.append(el('b', '', big), ' ', el('small', '', small)); p.append(t); return p; }; box.hidden = !hasStars(); box.replaceChildren(...(hasStars() ? [sum('star', STAR, String(stars), stars === 1 ? 'star' : 'stars')] : []), ...(hasMoney() ? [sum('cash', COIN, money(centsOf(left, store.rate)), REWARD.name)] : []));
+}
+{ const gear = document.getElementById('parents'); gear.title = 'For ' + TRAINER + 's'; gear.setAttribute('aria-label', gear.title); gear.addEventListener('click', () => goParent()); }
 const giveOf = (p, w, d) => { const days = store.days[p.id] || {}; return giveFor(p, dayOf(p, days, w, d), recOf(days, w, d), w); };
 const waitingIn = (p) => Object.keys(store.days[p.id] || {}).filter((k) => stateOf(store.days[p.id][k]) === 'wait').map((k) => k.split('-')).map(([w, d]) => [+w, d]).sort((a, b) => a[0] - b[0] || WEEK.indexOf(a[1]) - WEEK.indexOf(b[1]));
 function paintTop() {
@@ -44,10 +54,10 @@ function paintTop() {
     b.setAttribute('aria-label', 'Week ' + w + (st.settled ? ', done' : st.sent ? ', ' + st.sent + ' of ' + many(n, 'session') : '') + (test ? ', test week' : ''));
   }
   const several = here(store.users).length > 1, plans = user ? plansOf(user.id).length > 1 : false, names = [several && user && user.name, plans && plan && plan.name].filter(Boolean); whoBox.hidden = !names.length;
-  whoBox.replaceChildren(el('b', '', names.join(', ')), ...(several && user ? [push('', 'Change user', chooseUser)] : []), ...(plans && plan ? [push('', 'Change plan', choosePlan)] : []));
-  const stars = user ? starsOf(leftFor(user.id)) : 0, more = user ? plansOf(user.id).reduce((a, p) => a + waitingIn(p).reduce((b, [w, d]) => b + dayStars(giveOf(p, w, d)), 0), 0) : 0;
-  scoreBox.textContent = many(stars, 'star') + ' = ' + money(centsOf(stars, store.rate));
-  waitBox.textContent = more ? more + ' more when a parent confirms' : ''; waitBox.hidden = !more;
+  whoBox.replaceChildren(el('b', '', names.join(', ')), ...(several && user ? [push('', 'Change ' + ATHLETE, chooseUser)] : []), ...(plans && plan ? [push('', 'Change plan', choosePlan)] : []));
+  const stars = user ? starsOf(earnedBy(user.id)) : 0, left = user ? starsOf(leftFor(user.id)) : 0, more = user && hasStars() && approves() ? plansOf(user.id).reduce((a, p) => a + waitingIn(p).reduce((b, [w, d]) => b + dayStars(giveOf(p, w, d)), 0), 0) : 0; // the stars stay when the money for them is paid
+  paintSums(scoreBox, stars, left);
+  waitBox.textContent = more ? more + ' more after approval' : ''; waitBox.hidden = !more;
   waitBox.parentElement.hidden = !canMark() || !user;
   saveBox.textContent = noteText();
 }
@@ -99,10 +109,10 @@ function roundsRow(id, w, d, li, now) {
 
 /* one exercise card. now() is the exercise as it is for this day, now(0) the day */
 function card(id, i, w, d, now) {
-  const e = cardOf(id), li = el('li', 'move'), body = el('div', 'body'), test = !!now().goal, tip = (t, x) => { const p = el('p', 'tip'); p.append(el('b', '', t + ' '), x); return p; };
-  const top = el('div'), next = el('div', 'next'), dose = el('p', 'dose'), same = el('p', 'quiet', 'The same as before, until your next test.'), words = el('div'), start = el('span'), other = el('span'), otherTip = tip('Start:', other), rounds = roundsRow(id, w, d, li, now), after = now(0).rounds;
+  const e = cardOf(id), li = el('li', 'move'), body = el('div', 'body'), test = !!now().goal;
+  const top = el('div'), next = el('div', 'next'), dose = el('p', 'dose'), same = el('p', 'quiet', 'The same as before, until your next test.'), words = el('div'), start = el('span'), other = el('span'), otherTip = fold('start', other), rounds = roundsRow(id, w, d, li, now), after = now(0).rounds;
   let shown = '', extra = '';
-  body.append(el('h4', '', (i + 1) + '. ' + e.name)); if (new Set(now(0).list.map((m) => m.stars)).size > 1) { const s = el('p', 'worth'); s.innerHTML = STAR; s.append(many(now().stars || 0, 'star')); body.append(s); } // only when the exercises of the day give different stars
+  body.append(el('h4', '', (i + 1) + '. ' + e.name)); if (hasStars() && new Set(now(0).list.map((m) => m.stars)).size > 1) { const s = el('p', 'worth'); s.innerHTML = STAR; s.append(many(now().stars || 0, 'star')); body.append(s); } // only when the exercises of the day give different stars
   if (test) { words.append(el('p', 'label', many(after, 'round')), dose, otherTip); if (after) next.append(words); body.append(testBox(id, w, d, now), next); } else body.append(dose, same);
   onMarks(() => {
     const m = now(), a = m.no && marksOf(recNow(w, d), id).t === 'no' ? m.no : m.round, mv = test ? m.goal.mv : a.mv, second = test && after && a.mv !== mv ? a.mv : '';
@@ -111,39 +121,39 @@ function card(id, i, w, d, now) {
     if (mv !== shown) { if (shown) drop(top.firstChild); top.replaceChildren(picture(mv, e)); shown = mv; }
     if (second !== extra) { if (extra) { drop(next.lastChild); next.lastChild.remove(); } if (second) { const p = picture(second, e, true, e.name + ', after the test'); p.classList.add('small'); next.append(p); } next.classList.toggle('pic', !!second); extra = second; }
   });
-  for (const [t, x] of [['Start:', e.start && start], ['Do it right:', e.cue], ['Watch out:', e.miss]]) if (x) body.append(tip(t, x));
-  if (e.db && now().db) body.append(more('With a dumbbell (optional)', () => [el('p', '', e.db[1] + ' Start after 15 clean ones on each leg without it.'), player(e.db[0], e.name + ' with a dumbbell', true)].map((x) => { if (x.classList.contains('stage')) x.classList.add('small'); return x; })));
+  const texts = textsOf(e, { start });
+  if (e.db && now().db) texts.push(more('With a dumbbell (optional)', () => [el('p', '', e.db[1] + ' Start after 15 clean ones on each leg without it.'), player(e.db[0], e.name + ' with a dumbbell', true)].map((x) => { if (x.classList.contains('stage')) x.classList.add('small'); return x; })));
   const note = [e.note, now().note].filter(Boolean), extras = [].concat(e.why ? el('p', '', 'Trains: ' + e.why) : [], note.map((x) => el('p', 'tip', x)), test && e.src ? el('p', 'tip', 'The goal: ' + e.src) : []);
-  if (extras.length) body.append(more('More', () => extras)); body.append(rounds);
+  if (extras.length) texts.push(more('More', () => extras)); body.append(folds(texts), rounds);
   li.append(top, body); return li;
 }
 
 /* the end of a session: count, I'm done, waiting, confirmed */
-const SAID = { back: 'Your parent sent it back. Check your checkmarks, then tap I\'m done again.', wait: (n) => 'Sent to your parent. You get ' + many(n, 'star') + ' when they confirm.', ok: (n) => 'Confirmed! You earned ' + many(n, 'star') + '.', rest: 'You rested this time. That is right when you are sick or hurt.' };
+const SAID = { back: 'Your ' + TRAINER + ' sent it back. Check your checkmarks, then tap I\'m done again.', wait: () => 'Waiting for ' + TRAINER + ' approval.', ok: (n, self) => (self ? 'Done!' : 'Approved!') + (hasStars() ? ' You earned ' + many(n, 'star') + '.' : ''), rest: 'You rested this time. That is right when you are sick or hurt.' };
 function sessionBox(w, d, now) {
   const box = el('section', 'end'), say = el('p', 'big'), row = el('div', 'finish'), all = now(0).list.length; let sure = false; // sure: she was asked about the missing ones
+  const takeBack = () => stateNow(w, d) === 'wait' || (!approves() && stateNow(w, d) === 'ok' && !!recNow(w, d).self); // what a trainer approved stays
   const count = () => now(0).list.filter((m) => moveDone(now(0), recNow(w, d), m)).length, paint = () => {
     const s = stateNow(w, d), open = s === 'open' || s === 'back', n = count(), part = n && n < all, g = open ? null : s === 'ok' ? recNow(w, d).gave : giveOf(plan, w, d); if (!open || !part) sure = false;
-    say.textContent = open ? (s === 'back' ? SAID.back + ' ' : '') + n + ' of ' + many(all, 'exercise') + ' done.' + (sure ? ' Send it like this? You get stars for what you did.' : '') : s === 'rest' ? SAID.rest : SAID[s](dayStars(g)); box.classList.toggle('yay', s === 'ok');
-    send.hidden = !open; send.disabled = !canMark() || !n; send.textContent = sure ? 'Yes, send it' : 'I\'m done'; keep.hidden = !sure; undo.hidden = s !== 'wait'; undo.disabled = !canMark(); const k = weekOf(plan, daysNow(), w); on.hidden = w === plan.weeks || !k.list.length || k.sent !== k.list.length;
+    say.textContent = open ? (s === 'back' ? SAID.back + ' ' : '') + n + ' of ' + many(all, 'exercise') + ' done.' + (sure ? (approves() ? ' Send it like this?' : ' Finish it like this?') + (hasStars() ? ' You get stars for what you did.' : '') : '') : s === 'rest' ? SAID.rest : SAID[s](dayStars(g), recNow(w, d).self); box.classList.toggle('yay', s === 'ok');
+    send.hidden = !open; send.disabled = !canMark() || !n; send.textContent = sure ? (approves() ? 'Yes, send it' : 'Yes, I\'m done') : 'I\'m done'; keep.hidden = !sure; undo.hidden = !takeBack(); undo.disabled = !canMark(); const k = weekOf(plan, daysNow(), w); on.hidden = w === plan.weeks || !k.list.length || k.sent !== k.list.length;
   };
-  const send = push('btn main', 'I\'m done', () => { const n = count(); if (locked(w, d) || !n) return; if (n < all && !sure) { sure = true; paint(); return; } const sent = markDay(plan, w, d, { sent: 'waiting' }); if (n === all) fireworks.start(sent); }), keep = push('btn', 'Keep going', () => { sure = false; paint(); });
-  const undo = push('btn', 'Not done yet', () => { if (stateNow(w, d) === 'wait') { fireworks.stop(); markDay(plan, w, d, { sent: null }); } }), on = push('btn main', 'Go to week ' + (w + 1), () => go(w + 1, '', true));
+  const send = push('btn main', 'I\'m done', () => { const n = count(); if (locked(w, d) || !n) return; if (n < all && !sure) { sure = true; paint(); return; } const sent = approves() ? markDay(plan, w, d, { sent: 'waiting' }) : countDay(plan, w, d, true); if (n === all) fireworks.start(sent); }), keep = push('btn', 'Keep going', () => { sure = false; paint(); });
+  const undo = push('btn', 'Not done yet', () => { if (!takeBack()) return; fireworks.stop(); markDay(plan, w, d, stateNow(w, d) === 'wait' ? { sent: null } : openAgain()); }), on = push('btn main', 'Go to week ' + (w + 1), () => go(w + 1, '', true));
   say.setAttribute('role', 'status'); row.append(send, keep, undo, on); box.append(say, row); onMarks(paint);
   return box;
 }
 
 const todo = (list) => { const ul = el('ul', 'todo'); for (const [big, rest] of list) { const li = el('li'); li.append(el('b', '', big)); if (rest) li.append(' ', el('span', '', rest)); ul.append(li); } return ul; }; // how to do the session: the rounds and the rest
 function dayView(d, w) {
-  const out = [], kind = kindOf(plan, d, w), started = touched(recNow(w, d));
-  if (!homeIn(plan, d, w) && !started) { out.push(el('h3', '', DAYS[d] + (kind === 'club' ? ': club day' : kind === 'home' ? '' : ': day off')), el('p', 'lead', kind === 'club' ? 'Nothing to do at home today.' : kind === 'home' ? 'No exercises are planned for this day.' : 'No club and no home session. Your muscles get stronger when they rest.')); return out; }
+  const out = []; if (!d) return out;
   let cur = dayOf(plan, daysNow(), w, d); const form = (x) => JSON.stringify([x.rounds, x.list.map((m) => [m.id, !!m.goal])]), drawn = form(cur), now = (id) => id === 0 ? cur : cur.list.find((m) => m.id === id);
   live.push(() => { cur = dayOf(plan, daysNow(), w, d); if (form(cur) !== drawn) { showDay(d); paintTop(); return true; } }); // another device started this day with other exercises
   const test = cur.list.some((m) => m.goal), need = gearOf(cur), rest = 'Rest ' + cur.rest + ' seconds';
   out.push(el('h3', '', DAYS[d] + (cur.title ? ': ' + cur.title : '')), el('p', 'meta', 'About ' + minutesOf(cur) + ' minutes.' + (need.length ? ' You need: ' + need.join(', ') + '.' : '')));
   if (cur.warm && cur.warm.list.length) {
     const ul = el('ul', 'warm'), n = cur.warm.rounds;
-    for (const { id, text } of cur.warm.list) { const li = el('li'), b = el('div', 'body'); b.append(el('h4', '', WARM[id]), el('p', 'dose', text)); li.append(player(id, WARM[id], true), b); ul.append(li); }
+    for (const { id, text } of cur.warm.list) { const li = el('li'), b = el('div', 'body'); b.append(el('h4', '', cardOf(id).name), el('p', 'dose', text)); li.append(picture(drawingOf(id), cardOf(id), true), b); ul.append(li); }
     out.push(el('h3', 'part first', 'Warm-up'), todo([[many(n, 'round')], [many(cur.warm.minutes, 'minute'), n === 1 ? '' : n === 2 ? 'for both rounds' : 'for all rounds']]), ul);
   }
   const ol = el('ol', 'moves'); cur.list.forEach((m, i) => ol.append(card(m.id, i, w, d, (x) => now(x === 0 ? 0 : m.id))));
@@ -189,14 +199,14 @@ function showDay(d, byUser) {
 }
 function bestDay(w) { // today's session if it is still to do, else the next one
   const t = (new Date().getDay() + 6) % 7, open = homeDays(plan, w).filter((d) => ['open', 'back'].includes(stateNow(w, d)));
-  return WEEK.map((_, k) => WEEK[(t + k) % 7]).find((d) => open.includes(d)) || homeDays(plan, w)[0] || 'mon';
+  return WEEK.map((_, k) => WEEK[(t + k) % 7]).find((d) => open.includes(d)) || homeDays(plan, w)[0] || WEEK.find((d) => touched(recNow(w, d))) || '';
 }
 const DAY_WORD = { ok: 'Done', rest: 'Rest', wait: 'Sent', back: 'Back' };
 const startList = () => { const gear = [...new Set(everyWeek(plan).flatMap((w) => homeDays(plan, w).flatMap((d) => gearOf(dayFor(plan, d, w, () => {})))))]; return [
   ['You need', capital(and([...gear, 'timer'])) + '.'], ['Warm up first', 'Every time. It is at the top of each home day.'], ['Good shape first', 'When you lose the shape in the drawing, stop that exercise.'],
-  ['Stop if it hurts', 'Tell a parent and your coach. Tired muscles are fine. Pain is not.'], ['Have fun!']]; };
+  ['Stop if it hurts', 'Tell your ' + TRAINER + ' and your club coach. Tired muscles are fine. Pain is not.'], ['Have fun!']]; };
 function go(w, d, byUser) {
-  place = 'plan'; week = w; live = []; dayBox.replaceChildren(); const homes = homeDays(plan, w), goals = isTest(plan, w) ? goalsIn(w) : [], out = [el('h2', '', 'Week ' + w), el('p', 'meta', homes.length ? many(homes.length, 'home session') + ': ' + and(homes.map((x) => DAYS[x])) : 'No home sessions this week'), weekStars(w)];
+  place = 'plan'; week = w; live = []; dayBox.replaceChildren(); const homes = homeDays(plan, w), goals = isTest(plan, w) ? goalsIn(w) : [], out = [el('h2', '', 'Week ' + w), el('p', 'meta', homes.length ? many(homes.length, 'home session') + ': ' + and(homes.map((x) => DAYS[x])) : 'No home sessions this week'), ...(hasStars() ? [weekStars(w)] : [])];
   if (w === 1) { const p = el('section', 'panel'); const ul = el('ul', 'points'); for (const [t, x] of startList()) { const li = el('li'); li.append(el('b', '', t)); if (x) li.append(x); ul.append(li); } p.append(el('h3', '', 'Before you start'), ul); out.push(p); }
   if (goals.length) {
     const p = el('section', 'panel'), say = el('p', 'lead'), all = goals.flatMap(([x, l]) => l.map((m) => [x, m.id])), after = new Set(goals.map(([x]) => dayOf(plan, daysNow(), w, x).rounds)), n = after.size === 1 ? [...after][0] : 0; p.append(el('h3', '', w === Math.min(...plan.tests) ? 'Start test this week' : 'Test this week'), say, testList(w, goals)); out.push(p);
@@ -204,17 +214,26 @@ function go(w, d, byUser) {
   }
   const nav = el('nav', 'days'); nav.setAttribute('aria-label', 'Days');
   dayButtons = WEEK.map((x) => {
-    const at = homes.includes(x) || touched(recNow(w, x)), kind = at ? 'home' : kindOf(plan, x, w) === 'club' ? 'club' : 'off', b = push(kind, undefined, () => showDay(x, true)), s = el('span'), test = goals.some(([g]) => g === x); b.append(tabOf(x), s); nav.append(b);
-    onMarks(() => { const word = kind === 'club' ? 'Club' : kind === 'off' ? 'Off' : DAY_WORD[stateNow(w, x)] || (test ? 'Test' : 'Home'); const ok = word === 'Done'; if (ok) s.innerHTML = CHECK; else s.textContent = word; b.classList.toggle('ok', ok); b.setAttribute('aria-label', DAYS[x] + ': ' + (kind === 'club' ? 'club day' : kind === 'off' ? 'day off' : 'home session, ' + word)); });
+    const at = homes.includes(x) || touched(recNow(w, x)), b = push(at ? 'home' : 'off', undefined, () => showDay(x, true)), s = el('span'), test = goals.some(([g]) => g === x); b.append(tabOf(x), s); nav.append(b); if (!at) { b.disabled = true; b.setAttribute('aria-label', DAYS[x]); return b; } // a day without training is grey and does nothing
+    onMarks(() => { const word = DAY_WORD[stateNow(w, x)] || (test ? 'Test' : 'Home'), ok = word === 'Done'; if (ok) s.innerHTML = CHECK; else s.textContent = word; b.classList.toggle('ok', ok); b.setAttribute('aria-label', DAYS[x] + ': home session, ' + word); });
     return b;
   });
   main.replaceChildren(...out, nav, dayBox); liveWeek = live;
   showDay(d || bestDay(w)); paintTop();
   if (byUser) scrollTo(0, main.offsetTop);
 }
+/* A day counts when the trainer approves it. Without approval it counts at once, also one that was sent before */
+function countDay(p, w, d, self) { const days = store.days[p.id] || {}, rec = recOf(days, w, d); return markDay(p, w, d, { ok: 'yes', at: new Date().toISOString(), gave: giveFor(p, dayOf(p, days, w, d), rec, w), ...(self ? { self: true, sent: 'waiting' } : {}) }); }
+const openAgain = () => ({ ok: null, gave: null, at: null, self: null, ...(approves() ? {} : { sent: null }) });
+let counting = false; const asked = new Set(); // a day that was refused is not asked for again and again
+function countWaiting() {
+  if (counting || approves() || !canMark()) return; counting = true;
+  for (const p of here(store.plans)) for (const [w, d] of waitingIn(p)) { const k = p.id + w + d; if (asked.has(k)) continue; asked.add(k); countDay(p, w, d, true).then((ok) => { if (ok) asked.delete(k); }); } counting = false;
+}
 store.change = () => {
+  countWaiting();
   if (!place && (store.mode === 'wait' || store.mode === 'slow')) return paintTop(); // nobody knows yet whose plan it is
-  if (!place) return home(); if (place === 'choose') return user ? choosePlan() : chooseUser();
+  if (!place) return home(); if (place === 'choose') return !choosing || !here(store.users).length ? home() : user ? choosePlan() : chooseUser();
   const before = plan && plan.id, was = [week, day]; pick(true);
   if (sign() !== shown) { shown = sign(); buildWeeks(); if (place === 'plan') return plan && plan.id === before && was[0] <= plan.weeks ? go(...was) : home(); } // the plan was changed, here or on another device
   for (const fn of live.slice()) if (fn() === true) return;

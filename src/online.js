@@ -11,10 +11,10 @@ window.connectOnline = (config, key) => {
   if (config.emulator) connectFirestoreEmulator(db, '127.0.0.1', config.emulator);
   const at = (name) => collection(db, config.place || 'family', key, name), book = at('book');
   return {
-    // next(both parts with their documents by name, seen by the server?, own taps still on the way?)
+    // next(both parts with their documents by name, seen by the server?, own taps still on the way?, is the book closed?). With the save rules from before there were plans the book is closed, and what was saved then can still be read
     watch: (next, error) => {
-      const got = {}, tell = () => { const a = got.saved, b = got.book; if (a && b) next({ saved: a.docs, book: b.docs }, a.server && b.server, a.pending || b.pending); };
-      for (const name of ['saved', 'book']) onSnapshot(at(name), { includeMetadataChanges: true }, (snap) => { const o = {}; for (const d of snap.docs) o[d.id] = d.data(); got[name] = { docs: o, server: !snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites }; tell(); }, error);
+      const got = {}, tell = () => { const a = got.saved, b = got.book; if (a && b) next({ saved: a.docs, book: b.docs }, a.server && b.server, a.pending || b.pending, !!b.closed); };
+      for (const name of ['saved', 'book']) onSnapshot(at(name), { includeMetadataChanges: true }, (snap) => { const o = {}; for (const d of snap.docs) o[d.id] = d.data(); got[name] = { docs: o, server: !snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites }; tell(); }, (e) => { if (name === 'saved' || e.code !== 'permission-denied') return error(e); got.book = { docs: {}, server: true, closed: true }; tell(); });
     },
     set: (id, value) => setDoc(doc(book, id), value), // all three settle only when the server has answered
     amend: (id, change) => setDoc(doc(book, id), part(change) || {}, { merge: true }),

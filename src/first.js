@@ -2,18 +2,18 @@
 // A plan is only data. Every plan that a parent makes has the same form, see plans.js.
 const FIRST = {
   name: 'Core, legs and balance', weeks: 12, tests: [1, 4, 8, 12], hold: true,
-  week: { mon: 'club', tue: 'home', wed: 'club', thu: 'club', fri: 'home', sat: 'off', sun: 'home' },
+  week: { tue: { 1: 'home' }, fri: { 1: 'home' }, sun: { 1: 'home' } },
   bonus: { week: 10, tests: 10, passed: 0 },
   days: {
-    tue: { title: 'strong core', rounds: { 1: 3 }, testRounds: 1, rest: { 1: 30, 5: 25, 9: 20 }, full: 2,
-      warm: { rounds: 2, minutes: 5, list: [{ id: 'jog', text: '1 minute' }, { id: 'armcircles', text: '10 each way' }, { id: 'catcow', text: '8 slow' }, { id: 'rocks', text: '10 slow' }] },
-      items: [{ id: 'hollow' }, { id: 'vups' }, { id: 'arch' }, { id: 'pushups' }, { id: 'sideplank' }, { id: 'taps' }, { id: 'bridge' }, { id: 'plank' }] },
-    fri: { title: 'strong legs and feet', rounds: { 1: 2 }, testRounds: 1, rest: { 1: 30, 5: 25, 9: 20 }, full: 3,
-      warm: { rounds: 2, minutes: 5, list: [{ id: 'jog', text: '1 minute' }, { id: 'swings', text: '10 each leg' }, { id: 'easysquat', text: '8' }, { id: 'smalljumps', text: '10' }] },
-      items: [{ id: 'onerise' }, { id: 'lunge' }, { id: 'lean' }, { id: 'leglifts' }, { id: 'squatjump' }, { id: 'hopfreeze' }, { id: 'wallsit' }] },
-    sun: { title: 'steady balance', rounds: { 1: 3 }, testRounds: 1, rest: { 1: 30, 5: 25, 9: 20 }, full: 3,
-      warm: { rounds: 2, minutes: 5, list: [{ id: 'jog', text: '1 minute' }, { id: 'armcircles', text: '10 each way' }, { id: 'hipopen', text: '5 each leg' }, { id: 'rises', text: '10 slow' }] },
-      items: [{ id: 'passetoe' }, { id: 'arabesque' }, { id: 'halfturn' }, { id: 'throwcatch' }, { id: 'eyes' }, { id: 'tiptoe' }, { id: 'vsit' }] }
+    tue: { title: { 1: 'strong core' }, rounds: { 1: 1, 2: 3, 4: 1, 5: 3, 8: 1, 9: 3, 12: 1, 13: 3 }, rest: { 1: 30, 5: 25, 9: 20 }, full: { 1: 2 },
+      warm: { 1: { rounds: 2, minutes: 5, list: [{ id: 'jog', n: 1 }, { id: 'armcircles', n: 10 }, { id: 'catcow', n: 8 }, { id: 'rocks', n: 10 }] } },
+      list: { 1: ['hollow', 'vups', 'arch', 'pushups', 'sideplank', 'taps', 'bridge', 'plank'] } },
+    fri: { title: { 1: 'strong legs and feet' }, rounds: { 1: 1, 2: 2, 4: 1, 5: 2, 8: 1, 9: 2, 12: 1, 13: 2 }, rest: { 1: 30, 5: 25, 9: 20 }, full: { 1: 3 },
+      warm: { 1: { rounds: 2, minutes: 5, list: [{ id: 'jog', n: 1 }, { id: 'swings', n: 10 }, { id: 'easysquat', n: 8 }, { id: 'smalljumps', n: 10 }] } },
+      list: { 1: ['onerise', 'lunge', 'lean', 'leglifts', 'squatjump', 'hopfreeze', 'wallsit'] } },
+    sun: { title: { 1: 'steady balance' }, rounds: { 1: 1, 2: 3, 4: 1, 5: 3, 8: 1, 9: 3, 12: 1, 13: 3 }, rest: { 1: 30, 5: 25, 9: 20 }, full: { 1: 3 },
+      warm: { 1: { rounds: 2, minutes: 5, list: [{ id: 'jog', n: 1 }, { id: 'armcircles', n: 10 }, { id: 'hipopen', n: 5 }, { id: 'rises', n: 10 }] } },
+      list: { 1: ['passetoe', 'arabesque', 'halfturn', 'throwcatch', 'eyes', 'tiptoe', 'vsit'] } }
   },
   moves: {
     hollow: { n: [15, 15, 18, 18, 18, 20, 22, 22, 22, 25, 28, 28], easy: 15, test: { 1: 20, 4: 30, 8: 40, 12: 50 }, stars: 1 },

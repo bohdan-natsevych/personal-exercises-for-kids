@@ -10,7 +10,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { address, opens, pageSettings, rulesFor, rulesInUse, saved, settings, testAddress } from './rules.mjs';
-import { starsBefore, starsIn } from './stars.mjs';
+import { shownBefore, shownIn, starsBefore, starsIn, sumWords } from './stars.mjs';
 
 const { project, projectNumber, repo, repoId, ownerId, pool, provider } = settings;
 const say = (t = '') => console.log(t), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,10 +64,13 @@ if (process.argv[2] === 'back') { // the newest copy with other rules than the o
 const copy = join(homedir(), 'home-gymnastics-copy-' + new Date().toISOString().slice(0, 23).replace(/\D/g, '-') + '.json');
 writeFileSync(copy, JSON.stringify({ project, path: 'family/' + key + '/saved', entries: before.saved, book: before.book, versions: before.versions, rulesetName: oldName, rules: oldRules }, null, 1), { mode: 0o600, flag: 'wx' });
 const again = JSON.parse(readFileSync(copy, 'utf8')); if (size({ saved: again.entries, book: again.book || {}, versions: again.versions || {} }) !== count || again.rules !== oldRules) stop('The copy could not be written.');
-say('   Saved entries: ' + count + '. Stars on the page: ' + old.now + '.\n   The copy is in this Cloud Shell: ' + copy);
+say('   Saved entries: ' + count + '. On the page: ' + sumWords(old) + '.\n   The copy is in this Cloud Shell: ' + copy);
 if (!before.book) { // the page from before there were plans is live: both pages have to count the same stars for the same sessions
-  const gone = old.list.filter((x) => !stars.list.includes(x)), extra = stars.list.filter((x) => !old.list.includes(x)); say('   Counted by the page of today: ' + old.now + ' stars, ' + old.all + ' in all. Counted by the new page with plans: ' + stars.now + ' stars, ' + stars.all + ' in all.');
-  if (gone.length || extra.length || old.now !== stars.now) stop('The new page does not count the same stars. Only today: ' + (gone.join(', ') || 'nothing') + '. Only with the new page: ' + (extra.join(', ') || 'nothing') + '. Send Claude these lines.');
+  const gone = old.list.filter((x) => !stars.list.includes(x)), extra = stars.list.filter((x) => !old.list.includes(x)); say('   Counted by the page of today: ' + sumWords(old) + '. Counted by the new page with plans: ' + sumWords(stars) + '.');
+  if (gone.length || extra.length) stop('The new page does not count the same stars. Only today: ' + (gone.join(', ') || 'nothing') + '. Only with the new page: ' + (extra.join(', ') || 'nothing') + '. Send Claude these lines.');
+  if (old.cents !== stars.cents || old.left.join() !== stars.left.join()) stop('The new page does not count the same reward. Send Claude these lines.');
+  const was = shownBefore(before.saved), will = new Set(shownIn(before.saved)), lost = was.filter((x) => !will.has(x)); say('   Shown on the page of today: the plan and ' + (was.length - 1) + ' lines of its days. Missing on the new page: ' + (lost.length || 'none') + '.');
+  if (lost.length) stop('The new page would not show all of it: ' + lost.slice(0, 8).join(', ') + '. Send Claude these lines.');
 }
 
 say('2. Putting the new save rules in use, for the same private link');
@@ -104,6 +107,6 @@ say('4. Comparing with the copy');
 let after; try { after = await everything(); } catch (e) { stop(e.message + '.'); }
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b || {}).sort());
 const changed = PARTS.flatMap((part) => Object.keys(before[part]).filter((k) => !same(before[part][k], after[part][k]))), now = starsIn(after.saved, after.book);
-say('   Saved entries: ' + count + ' before, ' + size(after) + ' after\n   Stars on the page: ' + stars.now + ' before, ' + now.now + ' after');
+say('   Saved entries: ' + count + ' before, ' + size(after) + ' after\n   Stars: ' + stars.all + ' before, ' + now.all + ' after\n   Reward: C$' + (stars.cents / 100).toFixed(2) + ' before, C$' + (now.cents / 100).toFixed(2) + ' after');
 if (changed.length || now.all < stars.all) stop('These entries are not the same as in the copy: ' + (changed.join(', ') || 'none, but there are fewer stars') + '.\nIf nobody used the page in the last minutes, tell Claude before you do anything else.');
 say('\nDONE. GitHub can publish the page now. Your private link is the same as before:\n\n   ' + address + '/f/' + key + '\n\nThe test page, with stars of its own:\n\n   ' + testAddress + '/f/' + trial + '\n');

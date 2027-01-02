@@ -21,6 +21,12 @@ function go(at, script, { env = {}, cwd = top, args = [], from = top } = {}) {
     let out = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => done({ out, code }));
   });
 }
+{ // whatever was ticked before: the new page shows the same
+  const { shownBefore, shownIn, starsBefore, starsIn } = await import('../cloud/stars.mjs'), DAYS = { tue: ['hollow', 'vups', 'arch', 'pushups', 'sideplank', 'taps', 'bridge', 'plank'], fri: ['onerise', 'lunge', 'lean', 'leglifts', 'squatjump', 'hopfreeze', 'wallsit', 'passetoe'], sun: ['passetoe', 'arabesque', 'halfturn', 'throwcatch', 'eyes', 'tiptoe', 'vsit'] }, TESTS = [1, 4, 8, 12], lost = []; let seed = 3; const r = (k) => (seed = (seed * 1103515245 + 12345) % 2147483648) % k;
+  for (let i = 0; i < 300; i++) { const e = {}, often = 1 + r(6); for (let w = 1; w <= 12; w++) for (const d in DAYS) { for (const id of DAYS[d]) { for (const n of TESTS.includes(w) ? ['', '2'] : ['', '1', '2', '3'].slice(0, d === 'fri' ? 3 : 4)) if (!r(often)) e['tick-' + w + '-' + d + '-' + id + n] = word('yes'); if (TESTS.includes(w) && !r(often)) e['test-' + w + '-' + id] = word(r(3) ? 'yes' : 'no'); } if (!r(often)) e['done-' + w + '-' + d] = word(r(4) ? 'waiting' : 'back'); if (!r(often)) e['ok-' + w + '-' + d] = word(r(5) ? 'yes' : 'excused'); }
+    if (!Object.keys(e).length) continue; if (!r(3)) e['paid-abc' + i] = { at: { stringValue: 'x' }, items: { arrayValue: { values: starsBefore(e).list.filter(() => r(2)).map((x) => ({ stringValue: x.split(':')[0] })) } }, stars: { integerValue: '0' }, cents: { integerValue: '0' } }; const will = new Set(shownIn(e)); lost.push(...shownBefore(e).filter((x) => !will.has(x))); const a = starsBefore(e), b = starsIn(e); if (JSON.stringify(a) !== JSON.stringify(b)) lost.push('stars ' + JSON.stringify([a.all, a.cents, b.all, b.cents])); }
+  eq('300 made-up histories look the same on both pages', lost.slice(0, 6), []);
+}
 const trialOf = (c) => (/trial\/(\w+)\/book/.exec(c.rulesets[c.release]) || [])[1];
 const fetchStatus = (at, m) => new Promise((done) => { const p = spawn(process.execPath, ['--import', pathToFileURL(join(here, 'stand-ins/internet.mjs')).href, '-e', "fetch('https://firestore.googleapis.com/v1/projects/p/databases/(default)/documents/rules/" + m + "').then((r) => console.log(r.status))"], { env: { ...process.env, CLOUD: at.file } }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('close', () => done(+out)); });
 const sorted = (o) => Object.entries(o).sort();
@@ -29,9 +35,10 @@ const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (
 { // the page is online and the child has 10 stars
   const at = place(online({ slow: 2 })); let r = await go(at, 'connect.mjs'), c = at.read();
   eq('done, with the same private link', [r.code, r.out.includes('DONE'), r.out.includes('.web.app/f/' + KEY + '\n')], [0, true, true]);
-  eq('says the stars before and after', [r.out.includes('Saved entries: 19 before, 19 after'), r.out.includes('Stars on the page: 10 before, 10 after')], [true, true]);
+  eq('says the stars before and after', [r.out.includes('Saved entries: 19 before, 19 after'), r.out.includes('Stars: 10 before, 10 after\n   Reward: C$1.00 before, C$1.00 after')], [true, true]);
   const trial = trialOf(c); eq('new rules for the same private link, and another one for the test page', [/^[a-z0-9]{26}$/.test(trial), trial !== KEY, c.rulesets[c.release] === rulesFor(KEY, trial), r.out.includes('-editor.web.app/f/' + trial + '\n')], [true, true, true, true]);
-  eq('the two ways of counting stars are compared', r.out.includes('Counted by the page of today: 10 stars, 10 in all. Counted by the new page with plans: 10 stars, 10 in all.'));
+  eq('the two ways of counting stars are compared', r.out.includes('Counted by the page of today: 10 stars, reward C$1.00. Counted by the new page with plans: 10 stars, reward C$1.00.'));
+  eq('the plan and every tick are compared too', r.out.includes('Shown on the page of today: the plan and 300 lines of its days. Missing on the new page: none.'));
   eq('nothing saved was written or changed', safe(c), [0, true]);
   const [file] = at.copies(), copy = JSON.parse(readFileSync(join(at.home, file), 'utf8'));
   eq('the copy holds every entry and the old rules, for the owner only', [sorted(copy.entries), copy.rules, copy.rulesetName, statSync(join(at.home, file)).mode & 0o77], [sorted(docs), oldRules, OLD, 0]);
@@ -47,9 +54,18 @@ const made = (c) => c.made.map((m) => m.split(' ').slice(-1)[0]).sort(), did = (
   r = await go(at, 'connect.mjs', { args: ['back'] }); c = at.read(); eq('and forward again with the same word', [r.code, c.rulesets[c.release] === rulesFor(KEY, trial)], [0, true]);
 }
 { const at = place(online()), r = await go(at, 'connect.mjs', { args: ['back'] }), c = at.read(); eq('no copy, no way back: changes nothing', [r.code, r.out.includes('There is no copy'), c.release, safe(c)], [1, true, OLD, [0, true]]); }
+{ // the 10 stars were paid: they stay, and nothing is left to pay
+  const paid = { ...docs, 'paid-abc123': { at: { stringValue: '2026-12-29T04:00:00.000Z' }, items: { arrayValue: { values: [{ stringValue: 's-1-tue' }] } }, stars: { integerValue: '10' }, cents: { integerValue: '100' } }, rate: { cents: { integerValue: '150' } } };
+  let at = place(online({ docs: paid })), r = await go(at, 'connect.mjs'); eq('paid: the same stars, and no money', [r.code, r.out.includes('Counted by the page of today: 10 stars, reward C$0.00. Counted by the new page with plans: 10 stars, reward C$0.00.'), r.out.includes('Stars: 10 before, 10 after\n   Reward: C$0.00 before, C$0.00 after')], [0, true, true]);
+  delete paid['paid-abc123']; at = place(online({ docs: paid })); r = await go(at, 'connect.mjs'); eq('the amount for 10 stars that a parent chose counts on both pages', [r.code, r.out.includes('Reward: C$1.50 before, C$1.50 after')], [0, true]);
+}
 { // the two pages would not count the same: nothing is changed
   const from = mkdtempSync(join(tmpdir(), 'page-')); for (const f of ['cloud', 'src', 'test/old']) cpSync(join(top, f), join(from, f), { recursive: true }); const rules = join(from, 'src/plans.js'), text = readFileSync(rules, 'utf8'), line = 'const dayStars = (g) => '; eq('a new page that counts one star less', text.split(line).length, 2); writeFileSync(rules, text.replace(line, line + '-1 + '));
   const at = place(online()), r = await go(at, 'connect.mjs', { from }), c = at.read(); eq('another count: stops before anything is changed', [r.code, r.out.includes('does not count the same stars. Only today: s-1-tue: 10. Only with the new page: s-1-tue: 9.'), c.release, c.made, did(c, /^(WRITE|PATCH|POST)/)], [1, true, OLD, [], 0]);
+}
+{ // a new page that would forget the plan: nothing is changed
+  const from = mkdtempSync(join(tmpdir(), 'page-')); for (const f of ['cloud', 'src', 'test/old']) cpSync(join(top, f), join(from, f), { recursive: true }); const first = join(from, 'src/first.js'), text = readFileSync(first, 'utf8'); writeFileSync(first, text.replace("'wallsit'] }", "'vups'] }"));
+  const at = place(online()), r = await go(at, 'connect.mjs', { from }), c = at.read(); eq('something of the plan would be missing: stops before anything is changed', [r.code, r.out.includes('The new page would not show all of it: 1-fri wallsit: 0 rounds'), c.release, did(c, /^(WRITE|PATCH|POST)/)], [1, true, OLD, 0]);
 }
 { // the page with plans is live: what it saved is in the copy too, and counts
   const num = (v) => ({ integerValue: String(v) }), map = (fields) => ({ mapValue: { fields } }), book = { 'day-first-1-fri': { ok: { stringValue: 'yes' }, gave: map({ moves: num(7), full: num(3), days: { arrayValue: { values: [{ stringValue: 'fri' }] } } }) } }, versions = { 'first-1767225600000': { plan: { stringValue: 'first' } } };
@@ -73,7 +89,7 @@ for (const [name, trouble, want] of [ // each of these must stop before anything
 }
 { // an entry goes missing during the setup, whatever the reason
   const at = place(online({ eats: 'ok-1-tue' })), r = await go(at, 'connect.mjs');
-  eq('notices a missing entry', [r.code, r.out.includes('not the same as in the copy: ok-1-tue'), r.out.includes('Stars on the page: 10 before, 0 after'), r.out.includes('DONE')], [1, true, true, false]);
+  eq('notices a missing entry', [r.code, r.out.includes('not the same as in the copy: ok-1-tue'), r.out.includes('Stars: 10 before, 0 after'), r.out.includes('DONE')], [1, true, true, false]);
   eq('and the copy still has it', JSON.parse(readFileSync(join(at.home, at.copies()[0]), 'utf8')).entries['ok-1-tue'], word('yes'));
 }
 // the check before publishing

@@ -1,22 +1,20 @@
 /* The rules: what to do on a day, and the stars for it. They hold for every plan.
-   A plan: weeks, tests (the test weeks), hold (numbers wait after a "not yet"), week (home, club or off for each day, or from which week on it is what), bonus, days (rounds, rest, warm-up and which exercises) and moves (the numbers of each exercise, the same on all its days).
+   A plan: weeks, tests (the test weeks), fewer (one round less in them), hold (numbers wait after a "not yet"), open (which texts of a card are open from the start), week (the training days), bonus, days and moves (the numbers of each exercise, the same on all its days).
+   A day: title, rounds, rest, full (stars for the whole day), warm (the warm-up) and list (its exercises). Each of them is written in steps, like the training days: { 1: 30, 5: 25 } means 30 from the start and 25 from week 5.
    An exercise in moves: n, one number for every week of the plan. f: from which week on another version is used. easy: the number of the easier version. test: the goals by test week, a week that is not there has no test. tf: from which week on another kind of test.
    as: what it is counted in, when that is not the way of the collection, like "seconds each leg". testAs: the same for its test. how: how to test, in other words than the collection.
-   In a day it can have from and to, its first and last week there.
-   A day that was started has a record: moves (r: the rounds that are ticked, t: the answer to the test, n: the number that was reached), sent, ok, copy (what the day was when it was started) and gave (the stars, from when it was confirmed). */
+   A day that was started has a record: moves (r: the rounds that are ticked, t: the answer to the test, n: the number that was reached), sent, ok, self (it counted without a trainer), copy (what the day was when it was started) and gave (the stars, from when it was confirmed). */
 const DAYS = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }, WEEK = Object.keys(DAYS), tabOf = (d) => DAYS[d].slice(0, 3);
-const WARM = { jog: 'Easy jog on the spot', armcircles: 'Arm circles', swings: 'Leg swings', catcow: 'Cat and cow', easysquat: 'Easy squats', smalljumps: 'Small jumps', hipopen: 'Hip openers', rocks: 'Rocking over the hands', rises: 'Slow rises' };
-const WARM_GEAR = { catcow: 'mat', rocks: 'mat', hipopen: 'mat' };
-const since = (steps, at, none) => { let v = none, last = -1; for (const k in steps || {}) if (+k <= at && +k > last) { last = +k; v = steps[k]; } return v; }; // { 1: 30, 5: 25 } means 30 from the start and 25 from week 5
-const cardOf = (id) => CARDS[id] || store.cards[id];
-const isTest = (plan, w) => plan.tests.includes(w), inWeek = (x, w) => (x.from || 1) <= w && w <= (x.to || w);
-const kindOf = (plan, d, w) => { const k = plan.week[d] || 'off'; return typeof k === 'string' ? k : since(k, w, 'off'); };
-const homeIn = (plan, d, w) => kindOf(plan, d, w) === 'home' && !!plan.days[d] && plan.days[d].items.some((x) => inWeek(x, w)); // something to do on that day of that week
+const since = (steps, at, none) => { let v = none, last = -1; for (const k in steps || {}) if (+k <= at && +k > last) { last = +k; v = steps[k]; } return v; };
+const cardOf = (id) => CARDS[id] || WARMS[id] || store.cards[id];
+const isTest = (plan, w) => plan.tests.includes(w);
+const trains = (plan, d, w) => since(plan.week[d], w, 'off') === 'home', idsIn = (plan, d, w) => plan.days[d] ? since(plan.days[d].list, w, []) : []; // is it a training day, and what is on it
+const homeIn = (plan, d, w) => trains(plan, d, w) && idsIn(plan, d, w).length > 0; // something to do on that day of that week
 const everyWeek = (plan) => Array.from({ length: plan.weeks }, (_, i) => i + 1);
 const homeDays = (plan, w) => WEEK.filter((d) => w ? homeIn(plan, d, w) : everyWeek(plan).some((x) => homeIn(plan, d, x))); // in that week or at all
-const daysWith = (plan, id, w) => homeDays(plan, w).filter((d) => plan.days[d].items.some((x) => x.id === id && inWeek(x, w)));
+const daysWith = (plan, id, w) => homeDays(plan, w).filter((d) => idsIn(plan, d, w).includes(id));
 const startOf = (plan, id) => everyWeek(plan).find((w) => daysWith(plan, id, w).length) || 1; // its first week on any day
-const testsOf = (plan, id) => !cardOf(id).test ? [] : plan.tests.filter((w) => (plan.moves[id].test || {})[w] !== undefined && daysWith(plan, id, w).length).sort((a, b) => a - b);
+const testsOf = (plan, id) => !cardOf(id).test || !plan.moves[id] ? [] : plan.tests.filter((w) => (plan.moves[id].test || {})[w] !== undefined && daysWith(plan, id, w).length).sort((a, b) => a - b);
 const UNITS = { seconds: ['Seconds', 1], times: ['Repeats', 3], minutes: ['Minutes', 60], meters: ['Meters', 1] }, SIDES = { '': 'In all', side: 'Each side', leg: 'Each leg', arm: 'Each arm', hand: 'Each hand', way: 'Each way' }; // what an exercise can be counted in, and about how many seconds one takes
 const okAs = (as) => as === undefined || (typeof as === 'string' && new RegExp('^(' + Object.keys(UNITS).join('|') + ')( each (' + Object.keys(SIDES).filter(Boolean).join('|') + '))?$').test(as));
 const withNumber = (s, n) => (n === 1 ? s.replace(/^# (second|time|minute|meter)s\b/, '# $1') : s).replaceAll('#', n);
@@ -40,11 +38,26 @@ function moveFor(plan, id, week, answer) {
 /* A whole day: with these names it is also copied into the record of the day */
 function dayFor(plan, d, w, answer) {
   const p = plan.days[d], test = isTest(plan, w), list = [];
-  for (const id of new Set(p.items.filter((x) => inWeek(x, w)).map((x) => x.id))) {
+  for (const id of new Set(idsIn(plan, d, w))) {
     const x = plan.moves[id], m = moveFor(plan, id, w, answer); if (daysWith(plan, id, w)[0] !== d) { if (m.no && answer(w, id) === 'no') m.round = m.no; delete m.goal; delete m.no; } // on two days of the week: the test is on the first of them
     const out = { id, stars: x.stars || 0 }; for (const k of ['round', 'no', 'goal', 'again', 'held']) if (m[k]) out[k] = m[k]; if (x.db) out.db = true; if (x.note) out.note = x.note; if (x.as) out.pace = paceOf(id, x.as); if (m.goal) { if (x.testAs) out.testPace = testPaceOf(id, x.testAs); if (x.how) out.how = x.how; } list.push(out);
   }
-  return { title: p.title || '', test, rounds: test ? (p.testRounds === undefined ? 1 : p.testRounds) : since(p.rounds, w, 3), rest: since(p.rest, w, 30), full: p.full || 0, warm: p.warm || null, list };
+  const rounds = since(p.rounds, w, 3), warm = since(p.warm, w, null);
+  return { title: since(p.title, w, ''), test, rounds: test && plan.fewer && rounds > 1 ? rounds - 1 : rounds, rest: since(p.rest, w, 30), full: since(p.full, w, 0), warm: warm && { rounds: warm.rounds, minutes: warm.minutes, list: warm.list.map((i) => ({ id: i.id, text: warmText(i) })) }, list };
+}
+const warmText = (i) => i.text || dose(i.id, 'full', i.n, i.as).text;
+/* A plan in the form from before: the exercises of a day with their first and last week, one title, one warm-up in words, a number of rounds after the tests, and club days. It is read as a plan of today that gives the same days. */
+function packed(steps) { const out = {}; let last; for (const k of Object.keys(steps).map(Number).sort((a, b) => a - b)) { const t = JSON.stringify(steps[k]); if (t !== last) { out[k] = steps[k]; last = t; } } return out; } // only the weeks in which something changes
+function modern(p) {
+  if (![p, p.days, p.week, p.tests].every((x) => x && typeof x === 'object') || (Object.values(p.week).every((k) => typeof k !== 'string') && Object.values(p.days).every((x) => x && !x.items))) return p;
+  const days = {}, week = {}, steps = (x, plain) => plain(x) ? { 1: x } : x || {}, every = Array.from({ length: 52 }, (_, i) => i + 1), by = (f) => packed(Object.fromEntries(every.map((w) => [w, f(w)])));
+  for (const d in p.week) { const t = steps(p.week[d], (x) => typeof x === 'string'); week[d] = by((w) => since(t, w, 'off') === 'home' ? 'home' : 'off'); }
+  for (const [d, x] of Object.entries(p.days)) {
+    const { items, testRounds, ...rest } = x, o = days[d] = { ...rest, title: steps(x.title, (t) => typeof t === 'string'), full: steps(x.full, (n) => typeof n === 'number'), warm: steps(x.warm, (t) => !!t && Array.isArray(t.list)) }; if (!Array.isArray(items)) continue;
+    o.list = by((w) => [...new Set(items.filter((i) => (i.from || 1) <= w && w <= (i.to || 52)).map((i) => i.id))]); o.rounds = by((w) => p.tests.includes(w) ? (testRounds === undefined ? 1 : testRounds) : since(x.rounds, w, 3));
+    for (const w in o.warm) o.warm[w] = { ...o.warm[w], list: o.warm[w].list.map((i) => { const n = parseInt(i.text, 10) || 1; return WARMS[i.id] && dose(i.id, 'full', n).text === i.text ? { id: i.id, n } : { id: i.id, n, text: i.text }; }) };
+  }
+  return { ...p, week, days };
 }
 const secondsOf = (pace, n) => pace[0] * n + (pace[1] || 0);
 function minutesOf(day) { // to the nearest 5
@@ -52,7 +65,7 @@ function minutesOf(day) { // to the nearest 5
   for (const m of day.list) { const c = cardOf(m.id); const s = secondsOf(m.pace || c.pace, m.round.n) + day.rest; round += s; if (roundsOf(day, m) > day.rounds) t += s; if (m.goal) t += secondsOf(m.testPace || c.testPace || c.pace, m.goal.n) + 60; }
   return Math.max(5, Math.round((t + day.rounds * round + 60 * Math.max(0, day.rounds - (day.test ? 0 : 1))) / 300) * 5);
 }
-const gearOf = (day) => [...new Set([...day.list.map((m) => cardOf(m.id).gear), ...(day.warm ? day.warm.list.map((m) => WARM_GEAR[m.id] || '') : [])].flatMap((g) => g.split(', ')).filter(Boolean))].filter((g, i, all) => g !== 'mat' || !all.includes('gym mat'));
+const gearOf = (day) => [...new Set([...day.list.map((m) => cardOf(m.id).gear), ...(day.warm ? day.warm.list.map((m) => cardOf(m.id).gear) : [])].flatMap((g) => g.split(', ')).filter(Boolean))].filter((g, i, all) => g !== 'mat' || !all.includes('gym mat'));
 
 /* The record of a day */
 const NONE = { moves: {} }, recOf = (days, w, d) => days[w + '-' + d] || NONE, marksOf = (rec, id) => (rec.moves || {})[id] || {};
@@ -85,7 +98,7 @@ function unpaid(earned, payments) { const left = {}; for (const k in earned) { c
 const starsOf = (items) => Object.values(items).reduce((a, n) => a + n, 0), centsOf = (stars, rate) => Math.round(stars * rate / 10), money = (cents) => 'C$' + (cents / 100).toFixed(2);
 function mostIn(plan, days, w) { // the most stars that a week can give
   const s = weekOf(plan, days, w), full = (d) => { const day = dayOf(plan, days, w, d); return day.list.reduce((a, m) => a + (m.stars || 0) + (m.goal ? plan.bonus.passed || 0 : 0), 0) + (day.full || 0); };
-  const list = s.list.map(full), week = plan.bonus.week || 0, tests = isTest(plan, w) ? plan.bonus.tests || 0 : 0; return { list, week, tests, all: list.reduce((a, n) => a + n, 0) + week + tests };
+  const list = s.list.map(full), week = list.length ? plan.bonus.week || 0 : 0, tests = list.length && isTest(plan, w) ? plan.bonus.tests || 0 : 0; return { list, week, tests, all: list.reduce((a, n) => a + n, 0) + week + tests };
 }
 function currentWeek(plan, days) { let last = 0; for (const k in days) if (touched(days[k])) last = Math.max(last, +k.split('-')[0]); if (!last) return 1; const s = weekOf(plan, days, last); return Math.min(plan.weeks, s.sent === s.list.length ? last + 1 : last); }
 const payId = (items) => { let a = 2166136261, b = 5381; for (const c of Object.entries(items).sort().join()) { a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0; b = (Math.imul(b, 33) + c.charCodeAt(0)) >>> 0; } return 'paid-' + a.toString(36) + b.toString(36); }; // the same things give the same payment
