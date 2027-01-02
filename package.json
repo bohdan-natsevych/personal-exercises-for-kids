@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "node build.js",
-    "test": "node test/draw.js && node test/steps.js && node test/progress.js && node test/connect.mjs && node test/setup.js && firebase emulators:exec --config test/run/firebase.json --project demo-gym --only firestore,hosting \"node test/rules.js && node test/flow.js\""
+    "test": "node test/draw.js && node test/steps.js && node test/fireworks.js && node test/progress.js && node test/connect.mjs && node test/setup.js && firebase emulators:exec --config test/run/firebase.json --project demo-gym --only firestore,hosting \"node test/rules.js && node test/flow.js\""
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

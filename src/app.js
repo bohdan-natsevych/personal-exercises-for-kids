@@ -89,7 +89,7 @@ function card(id, i, w, d) {
 const SAID = { back: 'Your parent sent it back. Check your checkmarks, then tap I\'m done again.', wait: 'Sent to your parent. You get ' + STARS + ' stars when they confirm.', ok: 'Confirmed! You earned ' + STARS + ' stars.', rest: 'You rested this time. That is right when you are sick or hurt.' };
 function sessionBox(w, d) {
   const box = el('section', 'end'), say = el('p', 'big'), row = el('div', 'finish'), k = 'done-' + sid(w, d);
-  const send = push('btn main', 'I\'m done', () => { if (!locked(w, d) && ready()) setMark(k, 'waiting'); }), undo = push('btn', 'Not done yet', () => { if (sessionState(w, d, store.marks) === 'wait') setMark(k); }), on = push('btn main', 'Go to week ' + (w + 1), () => go(w + 1, -1, true));
+  const send = push('btn main', 'I\'m done', () => { if (!locked(w, d) && ready()) fireworks.start(setMark(k, 'waiting')); }), undo = push('btn', 'Not done yet', () => { if (sessionState(w, d, store.marks) === 'wait') { fireworks.stop(); setMark(k); } }), on = push('btn main', 'Go to week ' + (w + 1), () => go(w + 1, -1, true));
   const count = () => d.list.filter((id) => moveDone(w, d, id, store.marks)).length, ready = () => count() === d.list.length;
   say.setAttribute('role', 'status'); row.append(send, undo, on); box.append(say, row);
   onMarks(() => {
