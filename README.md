@@ -1,26 +1,27 @@
 # Personal exercises for kids
 
-A home exercise app for kids who do gymnastics. Parents make the plans, and the app shows each day's exercises with moving drawings and turns finished exercises into stars.
+A home exercise app for kids who do gymnastics. A trainer makes the plans, and the app shows the athlete each day's exercises with moving drawings and turns finished exercises into stars.
 
 ![The week picker and three exercises with moving drawings](docs/page.png)
 
 ## Features
 
-- **52 exercises:** core, strength, balance, flexibility, posture, turns, jumps, coordination, endurance, ball, rope and hoop
-- **Plans of your own:** choose the days, exercises, rounds, goals, test weeks and number of weeks
-- **Ready 12-week plan:** three home sessions a week, about 25 to 40 minutes each, warm-up included
-- **Users:** every child has their own plans and stars
+- **91 exercises:** core, strength, balance, flexibility, posture, turns, jumps, coordination, endurance, ball, rope, hoop, blocks and dumbbells
+- **23 warm-ups:** a collection of their own, for every training day
+- **Plans of your own:** choose the number of weeks, the training days, the warm-up, the exercises, the numbers, rounds and test weeks
+- **One week or all weeks:** a change counts for the weeks that are ticked, or for every week
+- **Several athletes:** everyone has their own plans and stars
 - **Moving drawings:** every exercise in the collection is animated and comes with short tips
 - **Your own exercises:** add one with a few words and a link to a video
 - **Growing goals:** the numbers go up through the weeks and follow the test results
 - **Tests:** test weeks show the progress
-- **Stars:** kids tick off their exercises and earn stars when a parent confirms the session, with bonuses for full days and weeks
-- **Rewards:** parents choose what the stars are worth and mark them as paid
-- **Phones and tablets:** several devices show the same stars, and an open page keeps working offline
+- **Stars and rewards:** athletes earn stars for finished exercises, with bonuses for full days and weeks, and the trainer chooses the reward. Stars only, or no stars at all, work too
+- **Approval:** the trainer approves every finished day, or days count by themselves
+- **Phones and tablets:** several devices show the same plan and stars, and an open page keeps working offline
 
 ## Equipment
 
-The ready plan needs an exercise mat, a ball, a wall and a timer. Other exercises use a gym mat, a rope, a hoop or an exercise bike. Light dumbbells are optional.
+Many exercises need only an exercise mat and a wall. Others use a gym mat, a ball, a rope, a hoop, yoga blocks, light dumbbells or an exercise bike. Every exercise says what it needs.
 
 ## Development
 

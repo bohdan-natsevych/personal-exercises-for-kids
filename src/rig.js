@@ -18,6 +18,10 @@ function basis(p) {
   const y = (p.yaw || 0) * RAD, c = Math.cos(y), s = Math.sin(y);
   return { F: [c, 0, -s], U: [0, 1, 0], R: [s, 0, c] };
 }
+const turnBy = (B, u, deg) => { // the same directions, turned round u
+  const c = Math.cos(deg * RAD), s = Math.sin(deg * RAD), one = (a) => v3.add(v3.add(v3.mul(a, c), v3.mul([u[1] * a[2] - u[2] * a[1], u[2] * a[0] - u[0] * a[2], u[0] * a[1] - u[1] * a[0]], s)), v3.mul(u, v3.dot(u, a) * (1 - c)));
+  return { F: one(B.F), U: one(B.U), R: one(B.R) };
+};
 const toWorld = (B, l) => v3.add(v3.add(v3.mul(B.F, l[0]), v3.mul(B.U, l[1])), v3.mul(B.R, l[2]));
 function dir(B, a, ab, side) {
   const ca = Math.cos(a * RAD), sa = Math.sin(a * RAD), cb = Math.cos(ab * RAD), sb = Math.sin(ab * RAD);
@@ -43,16 +47,18 @@ function solve(pose) {
   const place = (shift) => {
     const hip = v3.add(C, shift);
     J.hip = hip;
-    J.waist = v3.add(hip, v3.mul(dir(B, p.tp, 0, 1), LEN.pel));
-    J.neck = v3.add(J.waist, v3.mul(dir(B, p.tc, 0, 1), LEN.ch));
-    J.head = v3.add(J.neck, v3.mul(dir(B, p.hd, 0, 1), LEN.head));
-    const HB = J.HB = p.hy ? basis({ yaw: (p.yaw || 0) + p.hy }) : B; // hy: the head turns by itself, like when the eyes stay on one spot
+    // tw: the chest turns to one side. sl: the trunk leans to the right, or to the left with a minus
+    const LB = p.sl ? turnBy(B, dir(B, p.tp - 90, 0, 1), p.sl * .45) : B, CL = p.sl ? turnBy(B, dir(B, p.tc - 90, 0, 1), p.sl) : B, CB = p.tw ? turnBy(CL, dir(CL, p.tc, 0, 1), p.tw) : CL;
+    J.waist = v3.add(hip, v3.mul(dir(LB, p.tp, 0, 1), LEN.pel));
+    J.neck = v3.add(J.waist, v3.mul(dir(CL, p.tc, 0, 1), LEN.ch));
+    J.head = v3.add(J.neck, v3.mul(dir(CL, p.hd, 0, 1), LEN.head));
+    const HB = J.HB = p.hy ? basis({ yaw: (p.yaw || 0) + p.hy }) : CB; // hy: the head turns by itself, like when the eyes stay on one spot
     J.up = dir(HB, p.hd, 0, 1); J.face = dir(HB, p.hd - 90, 0, 1);
-    J.pn = dir(B, p.tp - 90, 0, 1); J.cn = dir(B, p.tc - 90, 0, 1); J.B = B;
+    J.pn = dir(B, p.tp - 90, 0, 1); J.cn = dir(CB, p.tc - 90, 0, 1); J.B = B;
     for (const S of ['L', 'R']) {
       const s = S === 'R' ? 1 : -1, leg = p['l' + S], arm = p['a' + S];
       const h = J['hip' + S] = v3.add(hip, v3.mul(B.R, s * LEN.hw));
-      const sh = J['sh' + S] = v3.add(J.neck, v3.mul(B.R, s * LEN.sw));
+      const sh = J['sh' + S] = v3.add(J.neck, v3.mul(CB.R, s * LEN.sw));
       const ends = (t) => t.rel ? v3.add(hip, toWorld(B, t.rel)) : t.at;
       if (leg.rel || leg.at) {
         const r = bend(h, ends(leg), LEN.th, LEN.sh, toWorld(B, leg.pole));
@@ -65,11 +71,11 @@ function solve(pose) {
       const point = v3.norm(v3.sub(J['ank' + S], J['knee' + S])), k = leg.fp;
       J['toe' + S] = v3.add(J['ank' + S], v3.mul(v3.norm(v3.add(v3.mul(flat, 1 - k), v3.mul(point, k))), LEN.ft));
       if (arm.rel || arm.at) {
-        const r = bend(sh, ends(arm), LEN.ua, LEN.fa, toWorld(B, arm.pole));
+        const r = bend(sh, ends(arm), LEN.ua, LEN.fa, toWorld(CB, arm.pole));
         J['elb' + S] = r.mid; J['hand' + S] = r.end;
       } else {
-        J['elb' + S] = v3.add(sh, v3.mul(dir(B, arm.u, arm.ab, s), LEN.ua));
-        J['hand' + S] = v3.add(J['elb' + S], v3.mul(dir(B, arm.l, arm.ab2, s), LEN.fa));
+        J['elb' + S] = v3.add(sh, v3.mul(dir(CB, arm.u, arm.ab, s), LEN.ua));
+        J['hand' + S] = v3.add(J['elb' + S], v3.mul(dir(CB, arm.l, arm.ab2, s), LEN.fa));
       }
     }
   };
@@ -125,6 +131,11 @@ function camera(m, p) {
 }
 const n1 = (x) => Math.round(x * 10) / 10;
 const pathOf = (pts) => 'M' + pts.map((q) => n1(q[0]) + ' ' + n1(q[1])).join('L');
+function box(P, [x, y, z], [l, h, w], halo) { // a yoga block: the middle of its underside, and its length, height and width
+  const c = (a, b, d) => P([x + a * l / 2, y + (b ? h : 0), z + d * w / 2]), face = (q, f) => `<path d="${pathOf(q)}Z" fill="var(--${f})" stroke="var(--${f})" stroke-width="2" stroke-linejoin="round"/>`;
+  const right = c(1, 0, 1)[0] - c(1, 0, -1)[0] < 0 ? 1 : -1, side = [c(right, 0, 1), c(right, 0, -1), c(right, 1, -1), c(right, 1, 1)], front = [c(-1, 0, 1), c(1, 0, 1), c(1, 1, 1), c(-1, 1, 1)], top = [c(-1, 1, 1), c(1, 1, 1), c(1, 1, -1), c(-1, 1, -1)];
+  return (halo ? `<path d="${pathOf(front)}Z" fill="${halo}" stroke="${halo}" stroke-width="6" stroke-linejoin="round"/>` : '') + face(side, 'block-side') + face(front, 'block-side') + face(top, 'block');
+}
 function figure(m, p, ghost) {
   const J = solve(p), cam = camera(m, p), P = (j) => cam.pt(typeof j === 'string' ? J[j] : j);
   const items = [], halo = 'var(--stage)', on = new Set(ghost ? [] : (p.on || m.on || []));
@@ -186,11 +197,31 @@ function figure(m, p, ghost) {
     for (const q of [a, b]) g += stroke([[q[0], q[1] - 3.6], [q[0], q[1] + 3.6]], 9.5, halo) + stroke([[q[0], q[1] - 3.6], [q[0], q[1] + 3.6]], 6.5, far ? 'var(--metal)' : 'var(--ball)');
     items.push([P('hand' + S)[2] + 3 + (m.dbUp || 0), g]);
   }
-  if (J.ball) { const b = P(J.ball); items.push([b[2] + ((m.zfix || {}).ball || 0), `<circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R + 1.6}" fill="${halo}"/><circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R}" fill="var(--ball)"/><path d="M${n1(b[0] - 6)} ${n1(b[1] - 3.5)}q2-4.4 6-5" fill="none" stroke="var(--shine)" stroke-width="2.2" stroke-linecap="round"/>`]); }
-  const ring = (pts, w, c, d) => { const q = pts.map((x) => P(x)); items.push([d, stroke(q, w + 3.4, halo) + stroke(q, w, c)]); };
-  if (p.hoop) { // c: its middle, a and b: two directions in its plane
-    const { c, a, b, r } = p.hoop, N = 36; ring(Array.from({ length: N + 1 }, (_, i) => { const t = 2 * Math.PI * i / N; return v3.add(c, v3.add(v3.mul(a, r * Math.cos(t)), v3.mul(b, r * Math.sin(t)))); }), 4.5, 'var(--ball)', P('waist')[2] + (m.hoopUp || 0));
+  if (m.bar) { // dumbbells with another direction. hands: L, R or both for one that two hands hold, way: along x, y or z of her own directions
+    for (const S of m.bar.hands) {
+      const c = S === 'both' ? v3.mul(v3.add(J.handL, J.handR), .5) : J['hand' + S], u = J.B[m.bar.way], e1 = J.B[m.bar.way === 'F' ? 'U' : 'F'], e2 = J.B[m.bar.way === 'R' ? 'U' : 'R'], at = (k) => v3.add(c, v3.mul(u, k)), plate = (k) => Array.from({ length: 13 }, (_, i) => { const t = Math.PI * i / 6; return P(v3.add(at(k), v3.add(v3.mul(e1, 5 * Math.cos(t)), v3.mul(e2, 5 * Math.sin(t))))); });
+      const ends = [-8, 8].sort((a, b) => P(at(a))[2] - P(at(b))[2]), disc = (k) => `<path d="${pathOf(plate(k))}Z" fill="var(--ball)" stroke="${halo}" stroke-width="7" stroke-linejoin="round"/><path d="${pathOf(plate(k))}Z" fill="var(--ball)" stroke="var(--ball)" stroke-width="3.4" stroke-linejoin="round"/>`;
+      items.push([P(c)[2] + 3 + (m.bar.up || 0), disc(ends[0]) + stroke([P(at(-8)), P(at(8))], 7.5, halo) + stroke([P(at(-8)), P(at(8))], 4, 'var(--metal)') + disc(ends[1])]);
+    }
   }
+  if (J.ball) { const b = P(J.ball); items.push([b[2] + ((m.zfix || {}).ball || 0), `<circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R + 1.6}" fill="${halo}"/><circle cx="${n1(b[0])}" cy="${n1(b[1])}" r="${BALL_R}" fill="var(--ball)"/><path d="M${n1(b[0] - 6)} ${n1(b[1] - 3.5)}q2-4.4 6-5" fill="none" stroke="var(--shine)" stroke-width="2.2" stroke-linecap="round"/>`]); }
+  const ring = (pts, w, c, d, cut) => { const q = pts.map((x) => P(x)), in1 = cut && q.length > 4 ? q.slice(1, -1) : q; items.push([d, stroke(in1, w + 3.4, halo) + stroke(q, w, c)]); }; // cut: no edge at its ends, where it meets the other part
+  if (p.hoop) { // c: its middle, a and b: two directions in its plane
+    const { c, a, b, r } = p.hoop, N = 36, pts = Array.from({ length: N + 1 }, (_, i) => { const t = 2 * Math.PI * i / N; return v3.add(c, v3.add(v3.mul(a, r * Math.cos(t)), v3.mul(b, r * Math.sin(t)))); });
+    if (!m.hoopRound) ring(pts, 4.5, 'var(--ball)', P('waist')[2] + (m.hoopUp || 0));
+    else for (const near of [false, true]) { // she is inside: one part of it is behind her and the other in front
+      const d = pts.map((q) => cam.toward(v3.sub(q, [J.waist[0], q[1], J.waist[2]])) > 0), runs = []; pts.slice(0, N).forEach((_, i) => { if ((d[i] || d[i + 1]) === near) { if (runs.length && runs.at(-1).at(-1) === i) runs.at(-1).push(i + 1); else runs.push([i, i + 1]); } });
+      for (const run of runs) ring(run.map((i) => pts[i]), 4.5, 'var(--ball)', P('waist')[2] + (near ? 50 : -50), true);
+    }
+  }
+  if (p.tail !== undefined) { // a folded rope in one hand: its angle, seen from the side
+    const h = J['hand' + m.tail[0]], L = m.tail[1], lag = m.tail[2] || 0, pts = Array.from({ length: 13 }, (_, i) => { const x = i / 12, t = (p.tail - lag * x * x) * RAD; return v3.add(h, [L * x * Math.cos(t), L * x * Math.sin(t), 0]); });
+    for (const z of [-1.6, 1.6]) ring(pts.map((q) => v3.add(q, [0, z * .9, z])), 2.8, 'var(--ball)', P(h)[2] + (m.tail[3] || 0));
+  }
+  if (p.kneeblock !== undefined) { // a yoga block between the knees
+    const k = v3.mul(v3.add(J.kneeL, J.kneeR), .5); items.push([P(k)[2] + .2, box(P, [k[0], k[1] - 7, k[2]], [20, 14, Math.max(4, Math.abs(J.kneeR[2] - J.kneeL[2]) - 4)], halo)]);
+  }
+  for (const b of m.blocks || []) if (b.length > 2) items.push([P([b[0][0], b[0][1], b[0][2]])[2] + b[2], box(P, b[0], b[1], halo)]);
   if (p.rope !== undefined) { // it hangs between the hands and goes round them: 0 is under the feet, 180 over the head
     const t = p.rope * RAD, L = J.handL, R = J.handR, mid = v3.mul(v3.add(L, R), .5), deep = Math.cos(t) > 0 ? mid[1] - 2 : 196 - mid[1], way = [-Math.sin(t) * 74, -Math.cos(t) * deep, 0], pts = [];
     for (let i = 0; i <= 24; i++) { const x = i / 24, k = Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 2)); pts.push(v3.add(v3.add(v3.mul(L, 1 - x), v3.mul(R, x)), v3.mul(way, k ** .8))); }
@@ -201,12 +232,13 @@ function figure(m, p, ghost) {
 }
 function floor(m, p) {
   const cam = camera(m, p), P = cam.pt;
-  let s = `<rect x="-160" y="0" width="320" height="40" fill="var(--floor)"/>`;
+  let s = m.above ? '<rect x="-170" y="-215" width="340" height="300" fill="var(--floor)"/>' : `<rect x="-160" y="0" width="320" height="40" fill="var(--floor)"/>`; // above: seen from high up, so there is floor all around
   const quad = (x0, x1, z0, z1, c) => `<path d="${pathOf([[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]].map((q) => P(q)))}Z" fill="${c}"/>`;
   if (m.mat) s += quad(m.mat[0], m.mat[1], -(m.matZ || 30), m.matZ || 30, 'var(--mat)');
   if (m.wall !== undefined) { const a = P([m.wall, 0, -26]), b = P([m.wall, 0, 26]); s = `<path d="M${n1(b[0])} ${n1(b[1])}V-210H160V${n1(b[1])}Z" fill="var(--wall)"/><path d="M${n1(b[0])} ${n1(b[1])}V-210" stroke="var(--fig-far)" stroke-width="2" fill="none"/>` + s; }
   if (m.back) s = `<rect x="-170" y="-215" width="340" height="215" fill="var(--wall)"/>` + s; // a wall right behind her
   for (const [x0, z0, x1, z1] of m.lines || []) s += `<path d="${pathOf([P([x0, 0, z0]), P([x1, 0, z1])])}" stroke="var(--dot)" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+  for (const b of m.blocks || []) if (b.length < 3) s += box(P, b[0], b[1]); // yoga blocks under her feet
   if (m.bike) { // an exercise bike: everything behind her legs. The pedals follow the crank, p.crank in degrees
     const C = m.bike, c = (p.crank || 0) * RAD, line = (a, b, w, c2) => `<path d="${pathOf([P(a), P(b)])}" stroke="${c2 || 'var(--fig-far)'}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`, o = P([C[0], C[1], 0]), wh = P([C[0] + 34, 25, 0]);
     s += line([C[0] - 46, 3, 0], [C[0] + 56, 3, 0], 7) + `<circle cx="${n1(wh[0])}" cy="${n1(wh[1])}" r="21" fill="none" stroke="var(--fig-far)" stroke-width="6"/>` + line([C[0], C[1], 0], [C[0] - 21, C[3], 0], 7) + line([C[0], C[1], 0], [C[0] + 34, 25, 0], 7) + line([C[0] + 34, 25, 0], [C[0] + 36, C[4], 0], 7) + line([C[0] + 36, C[4], 0], [C[0] + 24, C[4] + 5, 0], 6) + line([C[0] - 32, C[3] + 2, 0], [C[0] - 10, C[3] + 2, 0], 9, 'var(--hair)');

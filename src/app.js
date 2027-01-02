@@ -58,7 +58,7 @@ function paintTop() {
   const stars = user ? starsOf(earnedBy(user.id)) : 0, left = user ? starsOf(leftFor(user.id)) : 0, more = user && hasStars() && approves() ? plansOf(user.id).reduce((a, p) => a + waitingIn(p).reduce((b, [w, d]) => b + dayStars(giveOf(p, w, d)), 0), 0) : 0; // the stars stay when the money for them is paid
   paintSums(scoreBox, stars, left);
   waitBox.textContent = more ? more + ' more after approval' : ''; waitBox.hidden = !more;
-  waitBox.parentElement.hidden = !canMark() || !user;
+  waitBox.parentElement.hidden = !canRead() || !user;
   saveBox.textContent = noteText();
 }
 

@@ -59,7 +59,7 @@ function openStore() {
     }, gone);
   } catch (e) { gone(e); }
 }
-const canMark = () => store.mode === 'saved' || store.mode === 'offline';
+const canMark = () => store.mode === 'saved' || store.mode === 'offline', canRead = () => canMark() || store.mode === 'closed';
 async function send(own, go) { // answers false when it was refused
   mine.push(own); store.failed = false; view(); store.change();
   const settle = (ok) => { mine = mine.filter((x) => x !== own); if (!ok) { store.failed = true; view(); store.change(); } return ok; };
