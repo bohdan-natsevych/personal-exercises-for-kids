@@ -237,7 +237,7 @@ const SUBS = {
         box.replaceChildren(fields, ...notes.map((t) => el('p', 'quiet', t)), row);
       }; paint(); return box;
     };
-    return [push('btn', 'Back to the days', closeSub), el('h2', 'gap', 'Add ' + what + ' to ' + DAYS[d]), el('p', 'meta', capital(scopeWords())), form(push('btn', warm ? 'Make your own warm-up' : 'Make your own exercise', () => openSub({ what: 'own', warm }))), collection(extra, warm), push('btn main gap', 'Done', closeSub)];
+    return [push('btn', 'Back to the days', closeSub), el('h2', 'gap', capital(what) + ' for ' + DAYS[d]), el('p', 'meta', capital(scopeWords())), form(push('btn', warm ? 'Make your own warm-up' : 'Make your own exercise', () => openSub({ what: 'own', warm }))), collection(extra, warm), push('btn main gap', 'Done', closeSub)];
   }
 };
 /* an exercise of your own: words, numbers and a link to a video. It is saved by itself, so every plan can use it */
