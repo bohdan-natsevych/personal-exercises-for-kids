@@ -531,7 +531,7 @@ const CARDS = {
     test: { full: { s: '# steps with each hand', n: [16, 30] } },
     start: 'Stand tall, one dumbbell in one hand, arm straight down. Other arm out to the side.',
     how: 'Stop when the body leans.', cue: 'Tall body. Every step is slow.', miss: 'Leaning to one side.',
-    why: 'The sides of the core.', note: LIGHT_NOTE },
+    why: 'The sides of the core.', note: 'Start with 1 kg or less. A trainer stays close.' },
   armroll: { old: true, group: 'ball', name: 'Ball roll along the arms', gear: 'ball', pace: [5, 5], testPace: [0, 60],
     forms: { full: { s: '# each way', n: [5, 9] }, easy: { n: 3 } },
     test: { full: { s: '# of 5 each way', n: [2, 4] } },
