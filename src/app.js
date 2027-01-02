@@ -201,7 +201,7 @@ function bestDay(w) { // today's session if it is still to do, else the next one
   const t = (new Date().getDay() + 6) % 7, open = homeDays(plan, w).filter((d) => ['open', 'back'].includes(stateNow(w, d)));
   return WEEK.map((_, k) => WEEK[(t + k) % 7]).find((d) => open.includes(d)) || homeDays(plan, w)[0] || WEEK.find((d) => touched(recNow(w, d))) || '';
 }
-const DAY_WORD = { ok: 'Done', rest: 'Rest', wait: 'Sent', back: 'Back' };
+const DAY_WORD = { ok: 'Done', rest: 'Rest', wait: 'Waits', back: 'Back' };
 const startList = () => { const gear = [...new Set(everyWeek(plan).flatMap((w) => homeDays(plan, w).flatMap((d) => gearOf(dayFor(plan, d, w, () => {})))))]; return [
   ['You need', capital(and([...gear, 'timer'])) + '.'], ['Warm up first', everyWeek(plan).every((w) => homeDays(plan, w).every((d) => (dayFor(plan, d, w, () => {}).warm || { list: [] }).list.length)) ? 'Every time. It is at the top of each home day.' : 'Every time.'], ['Good shape first', 'When you lose the shape in the drawing, stop that exercise.'],
   ['Stop if it hurts', 'Tell your ' + TRAINER + ' and your club coach. Tired muscles are fine. Pain is not.'], ['Have fun!']]; };
