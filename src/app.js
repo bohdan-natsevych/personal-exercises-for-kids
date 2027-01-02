@@ -127,8 +127,8 @@ function sessionBox(w, d, now) {
     say.textContent = open ? (s === 'back' ? SAID.back + ' ' : '') + n + ' of ' + many(all, 'exercise') + ' done.' + (sure ? ' Send it like this? You get stars for what you did.' : '') : s === 'rest' ? SAID.rest : SAID[s](dayStars(g)); box.classList.toggle('yay', s === 'ok');
     send.hidden = !open; send.disabled = !canMark() || !n; send.textContent = sure ? 'Yes, send it' : 'I\'m done'; keep.hidden = !sure; undo.hidden = s !== 'wait'; undo.disabled = !canMark(); const k = weekOf(plan, daysNow(), w); on.hidden = w === plan.weeks || !k.list.length || k.sent !== k.list.length;
   };
-  const send = push('btn main', 'I\'m done', () => { const n = count(); if (locked(w, d) || !n) return; if (n < all && !sure) { sure = true; paint(); return; } markDay(plan, w, d, { sent: 'waiting' }); }), keep = push('btn', 'Keep going', () => { sure = false; paint(); });
-  const undo = push('btn', 'Not done yet', () => { if (stateNow(w, d) === 'wait') markDay(plan, w, d, { sent: null }); }), on = push('btn main', 'Go to week ' + (w + 1), () => go(w + 1, '', true));
+  const send = push('btn main', 'I\'m done', () => { const n = count(); if (locked(w, d) || !n) return; if (n < all && !sure) { sure = true; paint(); return; } const sent = markDay(plan, w, d, { sent: 'waiting' }); if (n === all) fireworks.start(sent); }), keep = push('btn', 'Keep going', () => { sure = false; paint(); });
+  const undo = push('btn', 'Not done yet', () => { if (stateNow(w, d) === 'wait') { fireworks.stop(); markDay(plan, w, d, { sent: null }); } }), on = push('btn main', 'Go to week ' + (w + 1), () => go(w + 1, '', true));
   say.setAttribute('role', 'status'); row.append(send, keep, undo, on); box.append(say, row); onMarks(paint);
   return box;
 }
