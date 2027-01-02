@@ -37,7 +37,7 @@ function countIn(p, id, as) { // a test that is counted like the exercise follow
 }
 function testIn(p, id, as) { const x = p.moves[id]; if (as) x.testAs = as; else delete x.testAs; if (hasGoals(x)) fillGoals(p, id, ...ownGoals(id, x)); }
 const warmItem = (id) => ({ id, n: cardOf(id).forms.full.n[0] });
-const newDay = () => ({ title: {}, rounds: { 1: 2 }, rest: { 1: 30 }, full: { 1: 2 }, warm: { 1: timed({ rounds: 2, list: ['jog', 'armcircles', 'easysquat', 'rises'].map(warmItem) }) }, list: {} });
+const newDay = () => ({ title: {}, rounds: { 1: 2 }, rest: { 1: 30 }, full: { 1: 2 }, warm: {}, list: {} });
 const newPlan = (userId) => ({ id: newId(), user: userId, name: 'New plan', weeks: 8, tests: [], hold: true, week: {}, bonus: { week: 10, tests: 10, passed: 0 }, days: {}, moves: {} });
 /* Numbers and goals that nobody has changed are filled in again when the weeks or the test weeks change */
 function filled(p, id) { const q = { ...p, moves: { ...p.moves, [id]: { ...p.moves[id] } } }, x = q.moves[id]; if (cardOf(id).test && (!x.test || hasGoals(x))) fillGoals(q, id, ...ownGoals(id, x)); fillOwn(q, id); return x; }
@@ -167,7 +167,7 @@ function warmPart(d) {
     const c = cardOf(id), li = el('li'), t = el('span'), acts = el('span', 'acts'), forms = byValue(weeks.filter((w) => onWarm(at(w), id)), (w) => onWarm(at(w), id)), item = forms[0][0], off = push('btn slim', 'Remove', () => edit((x) => dropWarm(x, d, id, draft.weeks), true)); off.setAttribute('aria-label', 'Remove ' + c.name);
     t.append(el('b', '', (i + 1) + '. ' + c.name), el('small', '', [warmText(item), ...forms.slice(1).map(([x, l]) => weekWords(l) + ': ' + warmText(x)), onlyIn(weeks, (w) => onWarm(at(w), id))].filter(Boolean).join(', '))); acts.append(...moving(c.name, i, ids.length, (k) => edit((x) => swapWarm(x, d, id, ids[k], draft.weeks), true)), off); li.append(t, warmNumbers(item, (x) => edit((q) => setWarm(q, d, id, draft.weeks, x), true)), acts); return li;
   }));
-  if (ids.length) fields.append(field('rounds', 'Rounds', 5), field('minutes', 'Minutes in all', 60)); return [el('h4', 'gap', 'Warm-up'), ...(ids.length ? [fields, list] : [el('p', 'meta', 'No warm-up.')]), form(push('btn main', 'Add warm-ups', () => openSub({ what: 'add', warm: true })))];
+  if (ids.length) fields.append(field('rounds', 'Rounds', 5), field('minutes', 'Minutes in all', 60)); return [el('h4', 'gap', 'Warm-up'), ...(ids.length ? [fields, list] : [el('p', 'meta', 'No warm-ups yet.')]), form(push('btn main', 'Add warm-ups', () => openSub({ what: 'add', warm: true })))];
 }
 function doseText(p, id, weeks) { // like 12 to 16 times each leg
   const x = p.moves[id], forms = byValue(weeks, (w) => since(x.f, w, 'full')).sort((a, b) => a[1][0] - b[1][0]); return forms.map(([form, l]) => { const n = l.map((w) => x.n[Math.min(w, x.n.length) - 1]), a = Math.min(...n), b = Math.max(...n); return dose(id, form, a === b ? a : a + ' to ' + b, x.as).text; }).join(', then ');
@@ -198,7 +198,7 @@ function warmNumbers(i, done) { // the number of a warm-up and what it is counte
 }
 function moveNumbers(p, id, weeks, change) { // the numbers of an exercise in these weeks, short enough for its card: the first and the last week, the tests and the stars. change(f): f changes a plan
   const c = cardOf(id), x = p.moves[id], hard = +hardFrom(x.f), all = activeWeeks(p, id).filter((w) => weeks.includes(w)), at = all.some((w) => w < hard) ? all.filter((w) => w < hard) : all, n = (w) => x.n[Math.min(w, x.n.length) - 1], tests = at.filter((w) => x.test && x.test[w] !== undefined), box = el('div', 'nums-box');
-  const line = (name, l, get, set) => { const row = el('div', 'nums'), first = l[0], last = l.at(-1), a = plainNumber(get(first), name + ', week ' + first + ': ' + c.name, 0, 9999, () => set(+a.value, b ? +b.value : +a.value)), b = l.length > 1 && plainNumber(get(last), name + ', week ' + last + ': ' + c.name, 0, 9999, () => set(+a.value, +b.value)); row.append(el('span', 'label', (name === 'Goal' ? 'Test in week ' : 'Week ') + first), a, ...(b ? [el('span', 'label', 'week ' + last), b] : [])); return row; };
+  const line = (name, l, get, set) => { const row = el('div', 'nums'), first = l[0], last = l.at(-1), a = plainNumber(get(first), name + ', week ' + first + ': ' + c.name, 0, 9999, () => set(+a.value, b ? +b.value : +a.value)), b = l.length > 1 && plainNumber(get(last), name + ', week ' + last + ': ' + c.name, 0, 9999, () => set(+a.value, +b.value)); const pair = (t, i) => { const q = el('span', 'pair'); q.append(el('span', 'label', t), i); return q; }; row.append(pair((name === 'Goal' ? 'Test in week ' : 'Week ') + first, a), ...(b ? [pair('week ' + last, b)] : [])); return row; };
   const units = el('div', 'nums'), stars = el('div', 'nums'); units.append(...unitFields(x.as, c.forms.full.s, 'Counted in: ' + c.name, (as) => change((q) => countIn(q, id, as)))); stars.append(el('span', 'label', 'Stars'), plainNumber(x.stars || 0, 'Stars: ' + c.name, 0, 100, (k) => change((q) => { q.moves[id].stars = k; })));
   box.append(line('Number', at, n, (a, b) => change((q) => fillWeeks(q, id, a, b, at))), units, ...(tests.length ? [line('Goal', tests, (w) => x.test[w], (a, b) => change((q) => { const l = spread(a, b, tests.length); tests.forEach((w, i) => { q.moves[id].test[w] = l[i]; }); }))] : []), ...(hasStars() ? [stars] : [])); return box;
 }

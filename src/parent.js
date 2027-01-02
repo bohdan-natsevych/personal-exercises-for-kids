@@ -20,7 +20,7 @@ const PARTS = {
   new: () => {
     const i = pinField(), say = el('p', 'quiet'), f = form(i, submit('Save PIN')); say.setAttribute('role', 'status');
     f.addEventListener('submit', async (e) => { e.preventDefault(); const pin = i.value; if (!/^\d{4}$/.test(pin)) { say.textContent = 'Type 4 numbers.'; return; } const salt = Math.random().toString(36).slice(2, 12), hash = await pinHash(pin, salt); unlocked = Date.now() + OPEN_FOR; newPin = false; if (!await save('pin', { salt, hash })) say.textContent = 'Not saved. Try again.'; else store.change(); });
-    return [el('p', 'lead', 'Choose a PIN of 4 numbers. It only keeps a child from tapping here. It is not real security, so do not use the PIN of your phone or bank card.'), f, say, ...(testPage() && !store.pin ? [form(push('btn', 'Skip it on this test page', () => { skipped = true; unlocked = Date.now() + OPEN_FOR; store.change(); }))] : [])];
+    return [el('p', 'lead', 'Choose a PIN of 4 numbers. It only keeps others from tapping here. It is not real security, so do not use the PIN of your phone or bank card.'), f, say, ...(testPage() && !store.pin ? [form(push('btn', 'Skip it on this test page', () => { skipped = true; unlocked = Date.now() + OPEN_FOR; store.change(); }))] : [])];
   },
   ask: () => {
     const i = pinField(), say = el('p', 'quiet'), f = form(i, submit('Open')); i.classList.add('hide'); say.setAttribute('role', 'status');
@@ -51,7 +51,7 @@ function payPart() {
     box.replaceChildren(...people().map((u) => {
       const left = leftFor(u.id), names = Object.keys(left), stars = starsOf(left), c = money(centsOf(stars, store.rate)), n = (x) => names.filter((k) => k.split(':').pop().startsWith(x + '-')).length, out = el('div', 'payer'), row = el('div', 'finish'), list = el('ul', 'rows');
       if (several()) out.append(el('h4', '', u.name)); const sums = el('div', 'sums'); paintSums(sums, starsOf(earnedBy(u.id)), stars);
-      out.append(sums); if (!hasMoney()) return out; out.append(el('p', 'lead', stars ? 'For ' + many(stars, 'star') + ' since the last ' + REWARD.name + ': ' + [[n('s'), 'session'], [n('b'), 'full week'], [n('t'), 'test week']].filter(([k]) => k).map(([k, t]) => many(k, t)).join(', ') + '.' : 'No new stars since the last ' + REWARD.name + '.'));
+      out.append(sums); if (!hasMoney()) return out; out.append(el('p', 'lead', stars ? 'For ' + many(stars, 'star') + ' since the last ' + REWARD.name + ': ' + [[n('s'), 'session'], [n('b'), 'full week'], [n('t'), 'test week']].filter(([k]) => k).map(([k, t]) => many(k, t)).join(', ') + '.' : store.payments.some((p) => p.user === u.id) ? 'No new stars since the last ' + REWARD.name + '.' : 'No stars yet.'));
       if (stars) { row.append(push('btn main', REWARD.give, () => { if (isOpen()) save(payId(left), { at: new Date().toISOString(), user: u.id, items: left, stars, cents: centsOf(stars, store.rate) }); })); out.append(row); }
       list.append(...store.payments.filter((p) => p.user === u.id).slice(0, 6).map((p) => { const li = el('li'); li.append(el('span', '', REWARD.given + ' ' + money(p.cents) + ' on ' + dateOf(p.at) + ' (' + many(p.stars, 'star') + ')'), ...(p.old ? [] : [push('btn slim', 'Undo', () => { if (isOpen()) save(p.id); })])); return li; }));
       out.append(list); return out;
@@ -109,7 +109,7 @@ function peoplePart() {
     box.replaceChildren(...people().map(userBox), ...(gone.length ? [more('Removed', () => { const ul = el('ul', 'rows'); ul.append(...gone.map(([t, run]) => parentRow(t, '', push('btn slim', 'Bring back', () => { if (isOpen()) run(); })))); return [ul]; })] : []));
     add.hidden = !people().length; add.replaceChildren(push('btn', 'Add an ' + ATHLETE, () => naming(add, '', 'Name of the new ' + ATHLETE, (t) => saveUser({ id: newId() }, { name: t }))));
   });
-  return panel(capital(ATHLETE) + 's and plans', box, add);
+  const out = panel(capital(ATHLETE) + 's and plans', box, add); onMarks(() => { out.hidden = !store.users.length; }); return out;
 }
 function ratePart() {
   const i = el('input', 'pin'), say = el('p', 'quiet'), lab = el('label', 'label', 'The ' + REWARD.name + ' for 10 stars, in C$'), f = form(lab, i, submit('Save')); i.id = 'rate-box'; i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; lab.htmlFor = i.id; i.value = (store.rate / 100).toFixed(2); say.setAttribute('role', 'status');

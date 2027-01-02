@@ -203,7 +203,7 @@ function bestDay(w) { // today's session if it is still to do, else the next one
 }
 const DAY_WORD = { ok: 'Done', rest: 'Rest', wait: 'Sent', back: 'Back' };
 const startList = () => { const gear = [...new Set(everyWeek(plan).flatMap((w) => homeDays(plan, w).flatMap((d) => gearOf(dayFor(plan, d, w, () => {})))))]; return [
-  ['You need', capital(and([...gear, 'timer'])) + '.'], ['Warm up first', 'Every time. It is at the top of each home day.'], ['Good shape first', 'When you lose the shape in the drawing, stop that exercise.'],
+  ['You need', capital(and([...gear, 'timer'])) + '.'], ['Warm up first', everyWeek(plan).every((w) => homeDays(plan, w).every((d) => (dayFor(plan, d, w, () => {}).warm || { list: [] }).list.length)) ? 'Every time. It is at the top of each home day.' : 'Every time.'], ['Good shape first', 'When you lose the shape in the drawing, stop that exercise.'],
   ['Stop if it hurts', 'Tell your ' + TRAINER + ' and your club coach. Tired muscles are fine. Pain is not.'], ['Have fun!']]; };
 function go(w, d, byUser) {
   place = 'plan'; week = w; live = []; dayBox.replaceChildren(); const homes = homeDays(plan, w), goals = isTest(plan, w) ? goalsIn(w) : [], out = [el('h2', '', 'Week ' + w), el('p', 'meta', homes.length ? many(homes.length, 'home session') + ': ' + and(homes.map((x) => DAYS[x])) : 'No home sessions this week'), ...(hasStars() ? [weekStars(w)] : [])];
